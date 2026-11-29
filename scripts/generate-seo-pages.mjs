@@ -1,0 +1,318 @@
+/**
+ * Generira statičke SEO stranice /akcije/<lanac>/index.html iz active_deals.
+ * Pokreće se prije vite builda. Greške / <10 redaka → skip (build ne pada).
+ *
+ * Env: VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (samo javni read, kao app).
+ * Vercel servirа statičke fileove iz dist/ PRIJE catch-all rewritea → /akcije/*
+ * ne treba poseban vercel.json rule.
+ */
+import { createClient } from "@supabase/supabase-js";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dir = dirname(fileURLToPath(import.meta.url));
+const root = resolve(__dir, "..");
+const OUT_ROOT = resolve(root, "public", "akcije");
+const SITE = "https://www.cjenko.app";
+const LIMIT = 150;
+const MIN_ROWS = 10;
+
+const STORES = [
+  { slug: "lidl", label: "Lidl" },
+  { slug: "kaufland", label: "Kaufland" },
+  { slug: "konzum", label: "Konzum" },
+];
+
+const SELECT =
+  "name, price, original_price, discount_pct, valid_from, valid_until, store_name";
+
+function loadDotEnv() {
+  try {
+    const raw = readFileSync(resolve(root, ".env"), "utf8");
+    for (const line of raw.split(/\r?\n/)) {
+      const m = line.match(/^([^#=]+)=(.*)$/);
+      if (!m) continue;
+      const key = m[1].trim().replace(/^\uFEFF/, "");
+      if (process.env[key] != null && process.env[key] !== "") continue;
+      process.env[key] = m[2].trim().replace(/^"|"$/g, "");
+    }
+  } catch {
+    /* .env optional when CI/Vercel already injects env */
+  }
+}
+
+function escapeHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function parseDate(raw) {
+  if (!raw) return null;
+  const t = new Date(raw).getTime();
+  return Number.isFinite(t) ? new Date(t) : null;
+}
+
+/** DD.MM.YYYY (hr) */
+function fmtDateFull(d) {
+  if (!d) return null;
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const yyyy = d.getFullYear();
+  return `${dd}.${mm}.${yyyy}`;
+}
+
+/** DD.MM. (bez godine) */
+function fmtDateShort(d) {
+  if (!d) return null;
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `${dd}.${mm}.`;
+}
+
+function fmtPrice(n) {
+  const x = Number(n);
+  if (!Number.isFinite(x)) return null;
+  return x.toLocaleString("hr-HR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function dateRangeLabel(rows) {
+  let minFrom = null;
+  let maxUntil = null;
+  for (const r of rows) {
+    const from = parseDate(r.valid_from);
+    const until = parseDate(r.valid_until);
+    if (from && (!minFrom || from < minFrom)) minFrom = from;
+    if (until && (!maxUntil || until > maxUntil)) maxUntil = until;
+  }
+  const fromStr = fmtDateShort(minFrom) || fmtDateShort(maxUntil);
+  const untilStr = fmtDateFull(maxUntil) || fmtDateFull(minFrom);
+  if (fromStr && untilStr) return { fromStr, untilStr, ok: true };
+  return { fromStr: null, untilStr: null, ok: false };
+}
+
+function buildJsonLd(label, canonical, rows) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: `${label} akcije – Cjenko`,
+    url: canonical,
+    numberOfItems: rows.length,
+    itemListElement: rows.map((r, i) => {
+      const price = Number(r.price);
+      const item = {
+        "@type": "Product",
+        name: String(r.name || "").trim() || "Proizvod",
+        offers: {
+          "@type": "Offer",
+          priceCurrency: "EUR",
+          availability: "https://schema.org/InStock",
+        },
+      };
+      if (Number.isFinite(price)) {
+        item.offers.price = price.toFixed(2);
+      }
+      const until = parseDate(r.valid_until);
+      if (until) {
+        item.offers.priceValidUntil = until.toISOString().slice(0, 10);
+      }
+      return {
+        "@type": "ListItem",
+        position: i + 1,
+        item,
+      };
+    }),
+  };
+}
+
+function renderDealRow(r) {
+  const name = escapeHtml(String(r.name || "").trim() || "Proizvod");
+  const price = fmtPrice(r.price);
+  const old = fmtPrice(r.original_price);
+  const pct = Number(r.discount_pct);
+  const pctStr = Number.isFinite(pct) ? `${Math.round(pct)}%` : null;
+  const from = parseDate(r.valid_from);
+  const until = parseDate(r.valid_until);
+  let validity = "";
+  if (from && until) {
+    validity = `Valjanost: ${fmtDateShort(from)} – ${fmtDateFull(until)}`;
+  } else if (until) {
+    validity = `Valjano do ${fmtDateFull(until)}`;
+  } else if (from) {
+    validity = `Od ${fmtDateFull(from)}`;
+  }
+
+  const priceBits = [];
+  if (old) priceBits.push(`<s>${old} €</s>`);
+  if (price) priceBits.push(`<strong>${price} €</strong>`);
+  if (pctStr) priceBits.push(`<span class="pct">−${pctStr}</span>`);
+
+  return `<li>
+  <span class="name">${name}</span>
+  <span class="prices">${priceBits.join(" ")}</span>
+  ${validity ? `<span class="valid">${escapeHtml(validity)}</span>` : ""}
+</li>`;
+}
+
+function renderPage({ slug, label, rows }) {
+  const canonical = `${SITE}/akcije/${slug}`;
+  const appLink = `${SITE}/?trgovina=${encodeURIComponent(label)}`;
+  const range = dateRangeLabel(rows);
+  const title = range.ok
+    ? `${label} akcije od ${range.fromStr} do ${range.untilStr} – Cjenko`
+    : `${label} akcije – Cjenko`;
+  const description = range.ok
+    ? `Aktualne ${label} akcije od ${range.fromStr} do ${range.untilStr}. Pregled popusta i cijena u eurima na Cjenku.`
+    : `Aktualne ${label} akcije i popusti u eurima. Pregled na Cjenku.`;
+  const h1 = range.ok
+    ? `${label} akcije od ${range.fromStr} do ${range.untilStr}`
+    : `${label} akcije`;
+  const intro = `Pregled ${rows.length} akcija u trgovini ${label} (sortirano po najvećem popustu). Podaci iz Cjenkove baze; cijene u eurima.`;
+  const jsonLd = JSON.stringify(buildJsonLd(label, canonical, rows));
+  const list = rows.map(renderDealRow).join("\n");
+
+  return `<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)}</title>
+  <meta name="description" content="${escapeHtml(description)}" />
+  <link rel="canonical" href="${escapeHtml(canonical)}" />
+  <meta property="og:title" content="${escapeHtml(title)}" />
+  <meta property="og:description" content="${escapeHtml(description)}" />
+  <meta property="og:url" content="${escapeHtml(canonical)}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="hr_HR" />
+  <meta property="og:image" content="${SITE}/icon-512.png" />
+  <meta name="theme-color" content="#EF9F27" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <script type="application/ld+json">${jsonLd}</script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #020617;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #ef9f27;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "DM Sans", "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      font-size: 16px;
+    }
+    main { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 3.5rem; }
+    .brand { color: var(--accent); font-weight: 700; text-decoration: none; font-size: 0.95rem; }
+    h1 { font-size: 1.65rem; letter-spacing: -0.03em; margin: 0.75rem 0 0.5rem; color: #fff; }
+    .intro { color: var(--muted); margin: 0 0 1.25rem; }
+    .cta {
+      display: inline-block;
+      margin: 0 0 1.5rem;
+      padding: 0.65rem 1.1rem;
+      background: var(--accent);
+      color: #111;
+      font-weight: 700;
+      text-decoration: none;
+      border-radius: 0.5rem;
+    }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li {
+      padding: 0.85rem 0;
+      border-top: 1px solid var(--border);
+      display: grid;
+      gap: 0.25rem;
+    }
+    .name { font-weight: 600; color: #fff; }
+    .prices { color: var(--text); }
+    .prices s { color: var(--muted); margin-right: 0.35rem; }
+    .pct { color: var(--accent); font-weight: 700; margin-left: 0.35rem; }
+    .valid { color: var(--muted); font-size: 0.9rem; }
+    footer { margin-top: 2rem; color: var(--muted); font-size: 0.85rem; }
+    footer a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="brand" href="${SITE}/">Cjenko</a>
+    <h1>${escapeHtml(h1)}</h1>
+    <p class="intro">${escapeHtml(intro)}</p>
+    <a class="cta" href="${escapeHtml(appLink)}">Otvori u Cjenku</a>
+    <ul>
+${list}
+    </ul>
+    <footer>
+      <p>Izvor: <a href="${SITE}/">cjenko.app</a> · <a href="${escapeHtml(appLink)}">Otvori ${escapeHtml(label)} u appu</a></p>
+    </footer>
+  </main>
+</body>
+</html>
+`;
+}
+
+async function fetchStoreDeals(sb, label) {
+  const { data, error } = await sb
+    .from("active_deals")
+    .select(SELECT)
+    .ilike("store_name", `${label}%`)
+    .order("discount_pct", { ascending: false })
+    .limit(LIMIT);
+
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
+}
+
+async function main() {
+  loadDotEnv();
+  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.VITE_SUPABASE_ANON_KEY;
+
+  if (!url || !key) {
+    console.warn(
+      "[seo-pages] Skip: nedostaje VITE_SUPABASE_URL ili VITE_SUPABASE_ANON_KEY"
+    );
+    return;
+  }
+
+  const sb = createClient(url, key);
+  let written = 0;
+
+  for (const store of STORES) {
+    try {
+      const rows = await fetchStoreDeals(sb, store.label);
+      if (rows.length < MIN_ROWS) {
+        console.warn(
+          `[seo-pages] Skip ${store.slug}: ${rows.length} redaka (<${MIN_ROWS}), ostavljam staru verziju`
+        );
+        continue;
+      }
+      const dir = resolve(OUT_ROOT, store.slug);
+      mkdirSync(dir, { recursive: true });
+      const html = renderPage({ ...store, rows });
+      writeFileSync(resolve(dir, "index.html"), html, "utf8");
+      console.log(`[seo-pages] Wrote /akcije/${store.slug}/ (${rows.length} akcija)`);
+      written += 1;
+    } catch (err) {
+      console.warn(
+        `[seo-pages] Skip ${store.slug}: ${err?.message || err}`
+      );
+    }
+  }
+
+  console.log(`[seo-pages] Gotovo: ${written}/${STORES.length} stranica`);
+}
+
+main().catch((err) => {
+  console.warn(`[seo-pages] Skip all (build nastavlja): ${err?.message || err}`);
+});

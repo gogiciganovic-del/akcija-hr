@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/generate-seo-pages.mjs && vite build",
     "preview": "vite preview",
+    "test:seo-store-pages": "node scripts/test-seo-store-pages.mjs",
     "test:push-tracked": "node scripts/test-push-tracked-barcodes.mjs",
     "test:type-filters": "node scripts/test-type-filters.mjs",
     "test:usage-queue": "node scripts/test-usage-queue.mjs",
