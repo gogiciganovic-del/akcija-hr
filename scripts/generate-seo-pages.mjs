@@ -83,19 +83,55 @@ function fmtPrice(n) {
   });
 }
 
-function dateRangeLabel(rows) {
-  let minFrom = null;
-  let maxUntil = null;
-  for (const r of rows) {
+/** Lokalni kalendarski dan YYYY-MM-DD (za ključ moda). */
+function dayKey(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Najčešći (mod) par (dan valid_from, dan valid_until).
+ * NULL/neispravne datume ignorira. Ako nema valjanog para ili mod
+ * pokriva <30% svih akcija → ok:false (naslov bez datuma).
+ */
+export function dateRangeLabel(rows) {
+  const none = { fromStr: null, untilStr: null, ok: false };
+  const list = Array.isArray(rows) ? rows : [];
+  if (list.length === 0) return none;
+
+  const counts = new Map(); // "fromKey|untilKey" → { n, from, until }
+  for (const r of list) {
     const from = parseDate(r.valid_from);
     const until = parseDate(r.valid_until);
-    if (from && (!minFrom || from < minFrom)) minFrom = from;
-    if (until && (!maxUntil || until > maxUntil)) maxUntil = until;
+    if (!from || !until) continue;
+    const key = `${dayKey(from)}|${dayKey(until)}`;
+    const prev = counts.get(key);
+    if (prev) prev.n += 1;
+    else counts.set(key, { n: 1, from, until });
   }
-  const fromStr = fmtDateShort(minFrom) || fmtDateShort(maxUntil);
-  const untilStr = fmtDateFull(maxUntil) || fmtDateFull(minFrom);
-  if (fromStr && untilStr) return { fromStr, untilStr, ok: true };
-  return { fromStr: null, untilStr: null, ok: false };
+
+  if (counts.size === 0) return none;
+
+  let best = null;
+  for (const entry of counts.values()) {
+    if (
+      !best ||
+      entry.n > best.n ||
+      (entry.n === best.n && dayKey(entry.until) < dayKey(best.until))
+    ) {
+      best = entry;
+    }
+  }
+
+  // Pokrivenost = udio moda među SVIM akcijama (ne samo valjanim parovima).
+  if (best.n / list.length < 0.3) return none;
+
+  const fromStr = fmtDateShort(best.from);
+  const untilStr = fmtDateFull(best.until);
+  if (!fromStr || !untilStr) return none;
+  return { fromStr, untilStr, ok: true };
 }
 
 function buildJsonLd(label, canonical, rows) {
@@ -313,6 +349,14 @@ async function main() {
   console.log(`[seo-pages] Gotovo: ${written}/${STORES.length} stranica`);
 }
 
-main().catch((err) => {
-  console.warn(`[seo-pages] Skip all (build nastavlja): ${err?.message || err}`);
-});
+const isDirectRun =
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) {
+  main().catch((err) => {
+    console.warn(
+      `[seo-pages] Skip all (build nastavlja): ${err?.message || err}`
+    );
+  });
+}
