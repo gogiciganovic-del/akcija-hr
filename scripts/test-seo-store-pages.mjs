@@ -8,7 +8,11 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { dateRangeLabel } from "./generate-seo-pages.mjs";
+import {
+  dateRangeLabel,
+  seoAppLink,
+  umamiScriptHtml,
+} from "./generate-seo-pages.mjs";
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dir, "..");
@@ -62,9 +66,52 @@ function checkPage(slug, label) {
   assert.equal(firstOffer?.["@type"], "Offer", `${slug}: Offer`);
   assert.equal(firstOffer?.priceCurrency, "EUR", `${slug}: EUR`);
 
-  console.log(
-    `ok ${slug}: title+h1+canonical, ${items.length} <li>, JSON-LD ${parsed.itemListElement.length} items`
+  // href ide kroz escapeHtml → & postaje &amp;
+  const expectedCtaEscaped = seoAppLink(label).replace(/&/g, "&amp;");
+  assert.ok(
+    html.includes(`href="${expectedCtaEscaped}"`),
+    `${slug}: CTA href ${expectedCtaEscaped}`
   );
+  assert.match(html, /utm_source=seo/, `${slug}: utm_source`);
+  assert.match(html, /utm_medium=store_page/, `${slug}: utm_medium`);
+
+  console.log(
+    `ok ${slug}: title+h1+canonical, ${items.length} <li>, JSON-LD ${parsed.itemListElement.length} items, CTA utm`
+  );
+}
+
+// Umami skripta: prisutna samo s ENABLED=true + WEBSITE_ID
+{
+  const on = umamiScriptHtml({
+    VITE_UMAMI_ENABLED: "true",
+    VITE_UMAMI_WEBSITE_ID: 'id"xss',
+    VITE_UMAMI_SCRIPT_URL: "https://example.test/u.js?a=1&b=2",
+  });
+  assert.match(on, /<script defer src="/, "umami: ima script");
+  assert.match(on, /data-website-id="id&quot;xss"/, "umami: escape website id");
+  assert.match(
+    on,
+    /src="https:\/\/example\.test\/u\.js\?a=1&amp;b=2"/,
+    "umami: escape script url"
+  );
+  assert.match(on, /data-auto-pageview="true"/, "umami: auto pageview");
+  assert.match(on, /data-domains="cjenko\.app,www\.cjenko\.app"/, "umami: domains");
+
+  assert.equal(
+    umamiScriptHtml({ VITE_UMAMI_ENABLED: "true", VITE_UMAMI_WEBSITE_ID: "" }),
+    "",
+    "umami: bez id → prazno"
+  );
+  assert.equal(
+    umamiScriptHtml({
+      VITE_UMAMI_ENABLED: "false",
+      VITE_UMAMI_WEBSITE_ID: "abc",
+    }),
+    "",
+    "umami: disabled → prazno"
+  );
+  assert.equal(umamiScriptHtml({}), "", "umami: bez env → prazno");
+  console.log("ok umamiScriptHtml: on/off + HTML escape");
 }
 
 function deal(valid_from, valid_until) {

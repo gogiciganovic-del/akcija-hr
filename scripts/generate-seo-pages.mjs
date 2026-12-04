@@ -3,6 +3,8 @@
  * Pokreće se prije vite builda. Greške / <10 redaka → skip (build ne pada).
  *
  * Env: VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (samo javni read, kao app).
+ * Umami (opcionalno): VITE_UMAMI_ENABLED=true + VITE_UMAMI_WEBSITE_ID →
+ *   <script> u <head> s data-auto-pageview=true (statična stranica, bez SPA).
  * Vercel servirа statičke fileove iz dist/ PRIJE catch-all rewritea → /akcije/*
  * ne treba poseban vercel.json rule.
  */
@@ -49,6 +51,38 @@ function escapeHtml(s) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+/** Isti gate kao app isUsageEnabled(): ENABLED=true + neprazan WEBSITE_ID. */
+export function isUmamiEnabled(env = process.env) {
+  return (
+    String(env.VITE_UMAMI_ENABLED || "") === "true" &&
+    Boolean(String(env.VITE_UMAMI_WEBSITE_ID || "").trim())
+  );
+}
+
+/**
+ * Umami <script> za statične SEO stranice, ili "" ako nije uključeno.
+ * website id / script url idu kroz escapeHtml (atributi).
+ * auto-pageview=true (nema React trackPageviewOnce).
+ */
+export function umamiScriptHtml(env = process.env) {
+  if (!isUmamiEnabled(env)) return "";
+  const websiteId = String(env.VITE_UMAMI_WEBSITE_ID || "").trim();
+  const src =
+    String(env.VITE_UMAMI_SCRIPT_URL || "").trim() ||
+    "https://cloud.umami.is/script.js";
+  return `  <script defer src="${escapeHtml(src)}" data-website-id="${escapeHtml(websiteId)}" data-auto-pageview="true" data-exclude-search="true" data-exclude-hash="true" data-domains="cjenko.app,www.cjenko.app"></script>\n`;
+}
+
+/** Deep link u app s UTM (app čuva search u pageviewu; nepoznati parami se ignoriraju). */
+export function seoAppLink(label) {
+  const q = new URLSearchParams({
+    trgovina: String(label || ""),
+    utm_source: "seo",
+    utm_medium: "store_page",
+  });
+  return `${SITE}/?${q.toString()}`;
 }
 
 function parseDate(raw) {
@@ -199,7 +233,7 @@ function renderDealRow(r) {
 
 function renderPage({ slug, label, rows }) {
   const canonical = `${SITE}/akcije/${slug}`;
-  const appLink = `${SITE}/?trgovina=${encodeURIComponent(label)}`;
+  const appLink = seoAppLink(label);
   const range = dateRangeLabel(rows);
   const title = range.ok
     ? `${label} akcije od ${range.fromStr} do ${range.untilStr} – Cjenko`
@@ -213,6 +247,7 @@ function renderPage({ slug, label, rows }) {
   const intro = `Pregled ${rows.length} akcija u trgovini ${label} (sortirano po najvećem popustu). Podaci iz Cjenkove baze; cijene u eurima.`;
   const jsonLd = JSON.stringify(buildJsonLd(label, canonical, rows));
   const list = rows.map(renderDealRow).join("\n");
+  const umamiTag = umamiScriptHtml();
 
   return `<!DOCTYPE html>
 <html lang="hr">
@@ -230,7 +265,7 @@ function renderPage({ slug, label, rows }) {
   <meta property="og:image" content="${SITE}/icon-512.png" />
   <meta name="theme-color" content="#EF9F27" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-  <script type="application/ld+json">${jsonLd}</script>
+${umamiTag}  <script type="application/ld+json">${jsonLd}</script>
   <style>
     :root {
       color-scheme: dark;
