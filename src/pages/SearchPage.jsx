@@ -1,5 +1,5 @@
 ﻿import { useState, useRef, useEffect, useCallback } from "react";
-import { X, Plus, ShoppingCart } from "lucide-react";
+import { X, Plus, ClipboardList } from "lucide-react";
 import { CjenkoFace } from "../components/CjenkoFace";
 import { BarcodeScannerModal, ScanBarcodeButton } from "../components/BarcodeScannerModal";
 import { TrackPriceButton } from "../components/TrackPriceButton";
@@ -1048,7 +1048,7 @@ export function SearchPage({
                     fontSize: 13,
                   }}
                 >
-                  <ShoppingCart size={15} />
+                  <ClipboardList size={15} />
                   Idi na popis i izračunaj
                 </button>
               )}
