@@ -111,7 +111,7 @@ export function ProductSheet({
 
   useEffect(() => {
     if (listFeedback !== "ok") return;
-    // Ako postoji CTA "Idi u košaricu", ostavi "Dodano" dok sheet ostane otvoren.
+    // Ako postoji CTA "Idi na popis", ostavi "Dodano" dok sheet ostane otvoren.
     if (onGoCart) return;
     const t = setTimeout(() => setListFeedback(null), 1800);
     return () => clearTimeout(t);
@@ -433,7 +433,7 @@ export function ProductSheet({
                 fontSize: 13,
               }}
             >
-              Idi u košaricu i izračunaj
+              Idi na popis i izračunaj
             </button>
           )}
           <p

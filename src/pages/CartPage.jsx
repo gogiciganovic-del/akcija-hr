@@ -97,7 +97,7 @@ function allExactMatches(lines) {
 
 function foundLabel(found, total, { barcodeCart = false, chainLabel = "" } = {}) {
   if (!total) return null;
-  if (found >= total) return `Pronađeno ${total} od ${total} · kompletna košarica`;
+  if (found >= total) return `Pronađeno ${total} od ${total} · kompletan popis`;
   if (found === 0 && barcodeCart && chainLabel) {
     return `${chainLabel} ne vodi ove artikle u našoj bazi`;
   }
@@ -463,7 +463,7 @@ export function CartPage() {
       }
       if (items.length > 0) {
         const ok = window.confirm(
-          "Promjena trgovine briše trenutnu košaricu. Nastaviti?"
+          "Promjena trgovine briše trenutni popis. Nastaviti?"
         );
         if (!ok) {
           setChainMenuOpen(false);
@@ -539,7 +539,7 @@ export function CartPage() {
         const data = await analyzeChainCart(chain, enriched);
         setResults(data);
       } catch (e) {
-        setError(e.message || "Greška pri izračunu košarice.");
+        setError(e.message || "Greška pri izračunu popisa.");
       } finally {
         setLoading(false);
       }
@@ -650,7 +650,7 @@ export function CartPage() {
       <div className="px-4 pt-8 pb-3">
         <div className="flex items-center justify-between mb-1">
           <h1 className="font-black text-white" style={{ fontSize: 26, letterSpacing: "-0.03em" }}>
-            Košarica
+            Moj popis za kupnju
           </h1>
           {items.length > 0 && (
             <button
@@ -670,7 +670,7 @@ export function CartPage() {
         <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 13 }}>
           {selectedChain
             ? `${items.length} ${items.length === 1 ? "proizvod" : "proizvoda"} u ${selectedMeta?.label || selectedChain}`
-            : "Prvo odaberi trgovinu"}
+            : "Dodaj što trebaš i vidi gdje ti je jeftinije"}
         </p>
       </div>
 
@@ -895,7 +895,7 @@ export function CartPage() {
 
       {!selectedChain && (
         <p className="px-4 text-center py-8" style={{ color: "rgba(255,255,255,0.25)", fontSize: 13 }}>
-          Odaberi trgovinu da kreneš sastavljati košaricu.
+          Odaberi trgovinu da kreneš sastavljati popis.
         </p>
       )}
 
@@ -972,7 +972,7 @@ export function CartPage() {
                 Cjenko računa...
               </>
             ) : (
-              "Izračunaj košaricu"
+              "Izračunaj popis"
             )}
           </button>
         </div>
@@ -994,7 +994,7 @@ export function CartPage() {
             <CjenkoFace size={48} showTag />
             <div className="min-w-0">
               <p className="font-black" style={{ color: "#633806", fontSize: 14, lineHeight: 1.35 }}>
-                Košarica u {displayResults.primary.label}
+                Popis u {displayResults.primary.label}
               </p>
               <p style={{ color: "rgba(99,56,6,0.75)", fontSize: 12, marginTop: 2 }}>
                 Ukupno {fmtEur(displayResults.primary.total)}
@@ -1071,7 +1071,7 @@ export function CartPage() {
                   {fmtEur(displayResults.primary.total)}
                 </p>
                 <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 13, marginTop: 4 }}>
-                  Nema dodatne uštede na akcijama u ovoj košarici
+                  Nema dodatne uštede na akcijama u ovom popisu
                 </p>
               </>
             )}
@@ -1090,7 +1090,7 @@ export function CartPage() {
                   }}
                 >
                   <Share2 size={15} />
-                  {shareFeedback || "Podijeli košaricu"}
+                  {shareFeedback || "Podijeli popis"}
                 </button>
               </div>
             )}
@@ -1217,8 +1217,8 @@ export function CartPage() {
                 className="mb-2 px-0.5"
                 style={{ fontSize: 11, color: "rgba(255,255,255,0.32)", lineHeight: 1.4 }}
               >
-                Zbroj je samo za pronađene artikle (X od {displayResults.itemCount}). Nije cijela košarica
-                ako fali stavka. Kompletne košarice su prikazane prve. Ako nema točnog artikla,
+                Zbroj je samo za pronađene artikle (X od {displayResults.itemCount}). Nije cijeli popis
+                ako fali stavka. Kompletni popisi su prikazani prvi. Ako nema točnog artikla,
                 može se pokazati sličan tip (npr. Kruh) po €/kg — to nije nužno isti proizvod.
               </p>
               <div

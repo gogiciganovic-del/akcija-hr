@@ -68,7 +68,7 @@ assert.equal(hasCompleteShareChain(completeResults), true);
 
 const ordinary = buildShareCartText(completeResults);
 assert.ok(ordinary);
-assert.ok(ordinary.startsWith("Moja košarica u Cjenku (6 artikala):"));
+assert.ok(ordinary.startsWith("Moj popis za kupnju u Cjenku (6 artikala):"));
 assert.ok(ordinary.includes(`Plodine ${fmt(4.48)}`));
 assert.ok(ordinary.includes(`Kaufland ${fmt(6.35)}`));
 assert.ok(ordinary.includes(`Konzum ${fmt(6.62)}`));
@@ -125,7 +125,7 @@ const partialResults = {
 assert.equal(hasCompleteShareChain(partialResults), false);
 const partial = buildShareCartText(partialResults);
 assert.ok(partial);
-assert.ok(partial.startsWith("Moja košarica u Cjenku (6 artikala):"));
+assert.ok(partial.startsWith("Moj popis za kupnju u Cjenku (6 artikala):"));
 assert.ok(partial.includes(`Plodine ${fmt(3.1)} (4 od 6)`));
 assert.ok(!partial.includes("Najjeftinije"));
 assert.ok(partial.includes(`Ušteda na akcijama: ${fmt(0.5)}.`));

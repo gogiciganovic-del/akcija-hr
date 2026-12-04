@@ -330,10 +330,10 @@ function ProductResultCard({ p, highlightQuery, onSelect, onAddToCart, showMeta,
                 color: "#00ff88",
                 fontSize: 10,
               }}
-              aria-label="Dodaj u košaricu"
+              aria-label="Dodaj na popis"
             >
               <Plus size={12} strokeWidth={2.5} />
-              Košarica
+              Popis
             </button>
           )}
         </div>
@@ -480,17 +480,17 @@ export function SearchPage({
 
       if (!result.ok && result.reason === "chain_mismatch") {
         onCartFeedback?.(
-          `Košarica je za ${result.selectedChain}. Očisti košaricu ili dodaj iz istog lanca.`
+          `Popis je za ${result.selectedChain}. Očisti popis ili dodaj iz istog lanca.`
         );
         return;
       }
       if (!result.ok) {
-        onCartFeedback?.("Nije moguće dodati u košaricu");
+        onCartFeedback?.("Nije moguće dodati na popis");
         return;
       }
       onCartFeedback?.({
-        message: `Dodano u košaricu (${result.selectedChain})`,
-        actionLabel: "Idi u košaricu i izračunaj",
+        message: `Dodano na popis (${result.selectedChain})`,
+        actionLabel: "Idi na popis i izračunaj",
       });
     },
     [scanBarcode, onCartFeedback]
@@ -1049,7 +1049,7 @@ export function SearchPage({
                   }}
                 >
                   <ShoppingCart size={15} />
-                  Idi u košaricu i izračunaj
+                  Idi na popis i izračunaj
                 </button>
               )}
             </div>

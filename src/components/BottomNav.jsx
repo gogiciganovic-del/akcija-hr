@@ -1,9 +1,9 @@
-import { Home, Search, ShoppingCart, Heart } from "lucide-react";
+import { Home, Search, ClipboardList, Heart } from "lucide-react";
 
 const TABS = [
   { id: "home", label: "Početna", Icon: Home },
   { id: "search", label: "Pretraga", Icon: Search },
-  { id: "cart", label: "Košarica", Icon: ShoppingCart },
+  { id: "cart", label: "Popis", Icon: ClipboardList },
   { id: "fav", label: "Favoriti", Icon: Heart },
 ];
 

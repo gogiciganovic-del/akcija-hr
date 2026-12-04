@@ -30,7 +30,7 @@ const cartPageSrc = readFileSync(resolve(__dir, "../src/pages/CartPage.jsx"), "u
 
 function foundLabel(found, total, { barcodeCart = false, chainLabel = "" } = {}) {
   if (!total) return null;
-  if (found >= total) return `Pronađeno ${total} od ${total} · kompletna košarica`;
+  if (found >= total) return `Pronađeno ${total} od ${total} · kompletan popis`;
   if (found === 0 && barcodeCart && chainLabel) {
     return `${chainLabel} ne vodi ove artikle u našoj bazi`;
   }

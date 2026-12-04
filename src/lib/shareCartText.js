@@ -65,7 +65,7 @@ export function buildShareCartText(results, opts = {}) {
 
   const title = isHoliday
     ? `Božićna košarica u Cjenku (${itemCount} artikala)`
-    : `Moja košarica u Cjenku (${itemCount} artikala)`;
+    : `Moj popis za kupnju u Cjenku (${itemCount} artikala)`;
 
   const complete = rows
     .filter((r) => r.found >= itemCount)

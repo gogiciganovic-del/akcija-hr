@@ -371,7 +371,7 @@ const NOVO_PREVIEW = 4;
 const HOW_IT_WORKS_STEPS = [
   { n: 1, text: "Skeniraj ili traži proizvod" },
   { n: 2, text: "Usporedi cijene u lancima" },
-  { n: 3, text: "Košarica — vidi uštedu" },
+  { n: 3, text: "Popis — vidi uštedu" },
   { n: 4, text: "Favoriti — prati uštedu" },
 ];
 
