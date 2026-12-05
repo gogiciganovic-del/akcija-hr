@@ -351,6 +351,7 @@ export function SearchPage({
   pendingOpenScanner = false,
   onPendingOpenScannerConsumed,
   onCartFeedback,
+  onAddedToList,
   onGoCart,
   onToggleFavorite,
   isBarcodeFavorite,
@@ -492,8 +493,9 @@ export function SearchPage({
         message: `Dodano na popis (${result.selectedChain})`,
         actionLabel: "Idi na popis i izračunaj",
       });
+      onAddedToList?.(p);
     },
-    [scanBarcode, onCartFeedback]
+    [scanBarcode, onCartFeedback, onAddedToList]
   );
 
   useEffect(() => {

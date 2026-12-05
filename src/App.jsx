@@ -3,6 +3,7 @@ import { BottomNav }     from "./components/BottomNav";
 import { ProductSheet }  from "./components/ProductSheet";
 import { OnboardingSheet } from "./components/OnboardingSheet";
 import { SoftPushSnackbar } from "./components/SoftPushSnackbar";
+import { PushKarticaSnackbar } from "./components/PushKarticaSnackbar";
 import { HomePage }      from "./pages/HomePage";
 import { SearchPage }    from "./pages/SearchPage";
 import { FavoritesPage } from "./pages/FavoritesPage";
@@ -12,6 +13,10 @@ import { useFavorites }  from "./hooks/useFavorites";
 import { usePushNotifications } from "./hooks/usePushNotifications";
 import { UpdateBanner } from "./components/UpdateBanner";
 import {
+  trackPushKarticaDa,
+  trackPushKarticaNe,
+  trackPushKarticaNepodrzan,
+  trackPushKarticaPrikaz,
   trackPushSoftKlik,
   trackPushSoftPrikazan,
   trackPushSoftZatvoren,
@@ -19,6 +24,7 @@ import {
 } from "./lib/usageEvents";
 import {
   ONBOARDING_DELAY_MS,
+  readPreferredStores,
   shouldShowOnboarding,
 } from "./lib/onboardingGate";
 import {
@@ -29,6 +35,14 @@ import {
   shouldShowSoftPushPrompt,
 } from "./lib/softPushPrompt";
 import {
+  PUSH_KARTICA_AUTO_DISMISS_MS,
+  actionChainFromProduct,
+  markPushKarticaDismissed,
+  pushKarticaMessage,
+  resolvePushKarticaChain,
+  shouldShowPushKartica,
+} from "./lib/pushKartica";
+import {
   TRACK_REGULAR_DENIED,
   TRACK_REGULAR_ENABLE_FALLBACK,
   trackEnableErrorMessage,
@@ -37,6 +51,7 @@ import {
   barcodesFromFavorites,
   followChain,
   needsEnableBeforeFollow,
+  readFollowedChains,
   resolvePushEndpoint,
 } from "./lib/pushNotifications";
 
@@ -85,6 +100,9 @@ export default function App() {
   const [softPushOffer, setSoftPushOffer] = useState(null);
   const [softPushBusy, setSoftPushBusy] = useState(false);
   const [softPushFeedback, setSoftPushFeedback] = useState(null);
+  const [pushKarticaOffer, setPushKarticaOffer] = useState(null);
+  const [pushKarticaBusy, setPushKarticaBusy] = useState(false);
+  const [pushKarticaFeedback, setPushKarticaFeedback] = useState(null);
 
   const activeTabRef = useRef(activeTab);
   activeTabRef.current = activeTab;
@@ -93,10 +111,17 @@ export default function App() {
   const onboardingTimerRef = useRef(null);
   const sessionSkipOnboardingRef = useRef(false);
   const sessionSoftPushBlockedRef = useRef(false);
+  const pushKarticaSessionShownRef = useRef(false);
+  const pushKarticaUnsupportedRef = useRef(/** @type {Set<string>} */ (new Set()));
+  const appMountedAtRef = useRef(Date.now());
+  const onboardingOpenRef = useRef(false);
+  const softPushOfferRef = useRef(null);
   const pushStatusRef = useRef(pushStatus);
   pushStatusRef.current = pushStatus;
   const favoritesRef = useRef(favorites);
   favoritesRef.current = favorites;
+  onboardingOpenRef.current = onboardingOpen;
+  softPushOfferRef.current = softPushOffer;
 
   const cancelOnboardingForSession = useCallback(() => {
     if (onboardingTimerRef.current) {
@@ -140,14 +165,61 @@ export default function App() {
         sessionBlocked: sessionSoftPushBlockedRef.current,
       })
     ) {
-      return;
+      return false;
     }
     const offer = resolveSoftPushOffer(product);
-    if (!offer) return;
+    if (!offer) return false;
     markSoftPushPromptDone();
     trackPushSoftPrikazan();
     setSoftPushFeedback(null);
     setSoftPushOffer(offer);
+    return true;
+  }, []);
+
+  const maybeOpenPushKartica = useCallback((product, opts = {}) => {
+    const actionChain = actionChainFromProduct(product);
+    const preferredStores = readPreferredStores();
+    const resolved = resolvePushKarticaChain({
+      actionChain,
+      preferredStores,
+    });
+
+    if (resolved.unsupportedActionChain) {
+      const u = resolved.unsupportedActionChain;
+      if (!pushKarticaUnsupportedRef.current.has(u)) {
+        pushKarticaUnsupportedRef.current.add(u);
+        trackPushKarticaNepodrzan(u);
+      }
+    }
+
+    const homeGraceActive =
+      !sessionSkipOnboardingRef.current &&
+      shouldShowOnboarding() &&
+      Date.now() - appMountedAtRef.current < ONBOARDING_DELAY_MS;
+
+    if (
+      !shouldShowPushKartica({
+        pushStatus: pushStatusRef.current,
+        chain: resolved.chain,
+        followedChains: readFollowedChains(),
+        sessionShown: pushKarticaSessionShownRef.current,
+        onboardingOpen: onboardingOpenRef.current,
+        homeGraceActive,
+        softTakesPriority: Boolean(opts.softTakesPriority),
+        softOfferOpen: Boolean(softPushOfferRef.current),
+      })
+    ) {
+      return false;
+    }
+
+    pushKarticaSessionShownRef.current = true;
+    trackPushKarticaPrikaz(resolved.chain);
+    setPushKarticaFeedback(null);
+    setPushKarticaOffer({
+      chain: resolved.chain,
+      message: pushKarticaMessage(resolved.chain),
+    });
+    return true;
   }, []);
 
   const handleToggleFavorite = useCallback(
@@ -156,20 +228,39 @@ export default function App() {
       const wasFav = id != null && favoritesRef.current.has(id);
       toggle(product);
       if (
-        product &&
-        shouldAttemptSoftPushAfterToggle({ wasFavorite: wasFav, opts })
+        !product ||
+        !shouldAttemptSoftPushAfterToggle({ wasFavorite: wasFav, opts })
       ) {
+        return;
+      }
+      const softWins = shouldShowSoftPushPrompt({
+        pushStatus: pushStatusRef.current,
+        product,
+        sessionBlocked: sessionSoftPushBlockedRef.current,
+      });
+      if (softWins) {
         maybeOpenSoftPush(product);
       }
+      maybeOpenPushKartica(product, { softTakesPriority: softWins });
     },
-    [toggle, maybeOpenSoftPush]
+    [toggle, maybeOpenSoftPush, maybeOpenPushKartica]
   );
 
-  // Soft snackbar nestaje kad push više nije "prompt".
+  const handleAddedToList = useCallback(
+    (product) => {
+      if (!product) return;
+      maybeOpenPushKartica(product);
+    },
+    [maybeOpenPushKartica]
+  );
+
+  // Soft / kartica nestaju kad push više nije "prompt".
   useEffect(() => {
     if (pushStatus === "subscribed" || pushStatus === "denied") {
       setSoftPushOffer(null);
       setSoftPushFeedback(null);
+      setPushKarticaOffer(null);
+      setPushKarticaFeedback(null);
     }
   }, [pushStatus]);
 
@@ -182,6 +273,15 @@ export default function App() {
     }, SOFT_PUSH_AUTO_DISMISS_MS);
     return () => window.clearTimeout(t);
   }, [softPushOffer]);
+
+  useEffect(() => {
+    if (!pushKarticaOffer) return undefined;
+    const t = window.setTimeout(() => {
+      setPushKarticaOffer(null);
+      setPushKarticaFeedback(null);
+    }, PUSH_KARTICA_AUTO_DISMISS_MS);
+    return () => window.clearTimeout(t);
+  }, [pushKarticaOffer]);
 
   const handleSoftPushDismiss = useCallback(() => {
     trackPushSoftZatvoren();
@@ -248,6 +348,53 @@ export default function App() {
       setSoftPushBusy(false);
     }
   }, [softPushOffer, softPushBusy, enablePush]);
+
+  const handlePushKarticaDismiss = useCallback(() => {
+    const chain = pushKarticaOffer?.chain;
+    if (chain) trackPushKarticaNe(chain);
+    markPushKarticaDismissed();
+    setPushKarticaOffer(null);
+    setPushKarticaFeedback(null);
+  }, [pushKarticaOffer]);
+
+  const handlePushKarticaEnable = useCallback(async () => {
+    if (!pushKarticaOffer || pushKarticaBusy) return;
+    const chain = pushKarticaOffer.chain;
+    trackPushKarticaDa(chain);
+    setPushKarticaBusy(true);
+    setPushKarticaFeedback(null);
+    try {
+      const barcodes = barcodesFromFavorites(favoritesRef.current);
+      const endpoint = await resolvePushEndpoint();
+      if (needsEnableBeforeFollow(endpoint)) {
+        const res = await enablePush({ extraBarcodes: barcodes });
+        if (res && res.ok === false) {
+          const msg =
+            pushStatusRef.current === "denied"
+              ? TRACK_REGULAR_DENIED
+              : trackEnableErrorMessage(res.error);
+          if (msg) setPushKarticaFeedback(msg);
+          return;
+        }
+      }
+      const followRes = await followChain(chain, {
+        trackedBarcodes: barcodesFromFavorites(favoritesRef.current),
+      });
+      if (!followRes?.ok) {
+        setPushKarticaFeedback(TRACK_REGULAR_ENABLE_FALLBACK);
+        return;
+      }
+      setPushKarticaOffer(null);
+    } catch (e) {
+      const msg =
+        pushStatusRef.current === "denied"
+          ? TRACK_REGULAR_DENIED
+          : trackEnableErrorMessage(e);
+      if (msg) setPushKarticaFeedback(msg);
+    } finally {
+      setPushKarticaBusy(false);
+    }
+  }, [pushKarticaOffer, pushKarticaBusy, enablePush]);
 
   // Onboarding: ~3s na Homeu; engažman prije toga → samo ova sesija.
   // Timer se ne resetira na svaki re-render (cleanup ne briše timeout).
@@ -338,7 +485,8 @@ export default function App() {
         window.location.href
       );
     }
-  }, [onboardingOpen, cancelOnboardingForSession]);
+    if (product) maybeOpenPushKartica(product);
+  }, [onboardingOpen, cancelOnboardingForSession, maybeOpenPushKartica]);
 
   const handleCloseSheet = useCallback(() => {
     if (sheetOpenRef.current && window.history.state?.sheet) {
@@ -434,6 +582,7 @@ export default function App() {
         pendingOpenScanner={pendingOpenScanner}
         onPendingOpenScannerConsumed={handlePendingOpenScannerConsumed}
         onCartFeedback={handleCartFeedback}
+        onAddedToList={handleAddedToList}
         onGoCart={() => goTab("cart")}
         onToggleFavorite={handleToggleFavorite}
         isBarcodeFavorite={(code) => {
@@ -495,6 +644,14 @@ export default function App() {
         onEnable={handleSoftPushEnable}
         onDismiss={handleSoftPushDismiss}
       />
+      <PushKarticaSnackbar
+        open={Boolean(pushKarticaOffer) && !softPushOffer}
+        message={pushKarticaOffer?.message || null}
+        busy={pushKarticaBusy}
+        feedback={pushKarticaFeedback}
+        onEnable={handlePushKarticaEnable}
+        onDismiss={handlePushKarticaDismiss}
+      />
       <OnboardingSheet
         open={onboardingOpen}
         favorites={favorites}
@@ -522,6 +679,7 @@ export default function App() {
         pushStatus={pushStatus}
         pushBusy={pushBusy}
         onEnablePush={enablePush}
+        onAddedToList={handleAddedToList}
         onGoCart={() => {
           handleCloseSheet();
           goTab("cart");

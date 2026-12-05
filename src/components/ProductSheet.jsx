@@ -69,6 +69,7 @@ export function ProductSheet({
   pushStatus,
   pushBusy = false,
   onEnablePush,
+  onAddedToList,
 }) {
   const { history, loading } = usePriceHistory(product?.barcode, product?.chain);
   const dateLabel = productDateLabel(product);
@@ -180,10 +181,11 @@ export function ProductSheet({
         return;
       }
       setListFeedback("ok");
+      onAddedToList?.(product);
     } finally {
       setAdding(false);
     }
-  }, [product, adding]);
+  }, [product, adding, onAddedToList]);
 
   const handleAddAlt = useCallback(async (alt) => {
     const key = `${alt.barcode || ""}|${alt.name}`;

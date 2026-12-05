@@ -33,6 +33,7 @@
     "test:track-regular-price": "node scripts/test-track-regular-price.mjs",
     "test:price-trust": "node scripts/test-price-trust.mjs",
     "test:soft-push-prompt": "node scripts/test-soft-push-prompt.mjs",
+    "test:push-kartica": "node scripts/test-push-kartica.mjs",
     "test:holiday-carts": "node scripts/test-holiday-carts.mjs",
     "test:share-cart-text": "node scripts/test-share-cart-text.mjs",
     "test:return-buckets": "node scripts/test-return-buckets.mjs",

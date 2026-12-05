@@ -6,6 +6,7 @@
  * prati_cijenu_push_ukljucen, tap_redovna, kosarica_izracunaj, kosarica_dodan,
  * push_klik, push_ukljucen, push_odbijen, push_greska, push_otvoren, push_iskljucen,
  * push_soft_prikazan, push_soft_klik, push_soft_zatvoren,
+ * push_kartica_prikaz, push_kartica_da, push_kartica_ne, push_kartica_nepodrzan (ime + lanac),
  * letak_pratim, letak_prestani, otvoreno_iz_appa,
  * povratak_dan_0, povratak_dan_1, povratak_dan_2_3, povratak_dan_4_7, povratak_dan_8_plus,
  * onboarding_prikazan, onboarding_korak_1 (korak_2/3 više se ne šalju — jedan ekran),
@@ -125,7 +126,12 @@ function flushQueuedEvents() {
     pageviewState.pending = false;
   }
   while (pendingEvents.length) {
-    send(pendingEvents.shift());
+    const item = pendingEvents.shift();
+    if (item && typeof item === "object" && item.name) {
+      send(item.name, item.data || {});
+    } else {
+      send(item);
+    }
   }
   if (flushTimer) {
     clearInterval(flushTimer);
@@ -184,6 +190,26 @@ export function track(name) {
     return;
   }
   enqueueEvent(pendingEvents, eventName);
+  scheduleFlush();
+}
+
+/**
+ * Ime + lanac (brand trgovine). Bez barkoda / naziva proizvoda / PII.
+ * @param {string} name
+ * @param {string} lanac
+ */
+export function trackWithLanac(name, lanac) {
+  const eventName = String(name || "").trim();
+  const chain = String(lanac || "").trim();
+  if (!eventName || !chain) return;
+  if (!isUsageEnabled()) return;
+  const data = { lanac: chain };
+  const send = umamiTrack();
+  if (send) {
+    send(eventName, data);
+    return;
+  }
+  enqueueEvent(pendingEvents, { name: eventName, data });
   scheduleFlush();
 }
 
@@ -355,6 +381,23 @@ export function trackPushSoftKlik() {
 
 export function trackPushSoftZatvoren() {
   track("push_soft_zatvoren");
+}
+
+/** push_kartica_* — ime + lanac. */
+export function trackPushKarticaPrikaz(lanac) {
+  trackWithLanac("push_kartica_prikaz", lanac);
+}
+
+export function trackPushKarticaDa(lanac) {
+  trackWithLanac("push_kartica_da", lanac);
+}
+
+export function trackPushKarticaNe(lanac) {
+  trackWithLanac("push_kartica_ne", lanac);
+}
+
+export function trackPushKarticaNepodrzan(lanac) {
+  trackWithLanac("push_kartica_nepodrzan", lanac);
 }
 
 /** letak_pratim — uključeno praćenje novog letka (samo ime događaja). */
