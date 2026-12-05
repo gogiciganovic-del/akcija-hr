@@ -45,6 +45,10 @@ import {
 } from "../lib/usageEvents";
 import { readHowItWorksOpen, writeHowItWorksOpen } from "../lib/howItWorksPref";
 import { SHOW_EXPIRING_CHIP } from "../lib/priceTrust";
+import {
+  HOME_AKCIJE_SEO_LINKS,
+  shouldShowHomeAkcijeSeoLinks,
+} from "../lib/homeAkcijeLinks";
 import { readWatchwords } from "../lib/watchwords";
 import {
   WatchwordsQuietEntry,
@@ -1183,6 +1187,41 @@ export function HomePage({
           )}
         </>
       )}
+      {shouldShowHomeAkcijeSeoLinks() ? (
+        <nav
+          aria-label="Akcije po trgovinama"
+          data-testid="home-akcije-seo-links"
+          className="px-4 pt-2 pb-1"
+        >
+          <p
+            style={{
+              color: "rgba(255,255,255,0.35)",
+              fontSize: 11,
+              fontWeight: 600,
+              letterSpacing: "0.02em",
+              marginBottom: 6,
+            }}
+          >
+            Akcije po trgovinama
+          </p>
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {HOME_AKCIJE_SEO_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                style={{
+                  color: "rgba(255,255,255,0.55)",
+                  fontSize: 12,
+                  textDecoration: "underline",
+                  textUnderlineOffset: 2,
+                }}
+              >
+                {link.label}
+              </a>
+            ))}
+          </div>
+        </nav>
+      ) : null}
       <div className="pb-4" />
       </div>
     </div>
