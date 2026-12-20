@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Pošalji Web Push za „Izašao je novi letak” (Eurospin, Kaufland, Plodine).
+Pošalji Web Push za „Izašao je novi letak” (Eurospin, Kaufland, Plodine, Lidl, Spar, Studenac).
 
 Detekcija: flyer_detect_lib.should_fire (isti prag kao Faza 0 / detect_new_flyers).
 Pretplate: push_subscriptions.followed_chains @> [lanac].
@@ -49,7 +49,7 @@ from send_price_drop_pushes import (  # noqa: E402
     vapid_config,
 )
 
-ALLOWED_CHAINS = ("Eurospin", "Kaufland", "Plodine")
+ALLOWED_CHAINS = ("Eurospin", "Kaufland", "Plodine", "Lidl", "Spar", "Studenac")
 ALLOWED_CHAINS_SET = frozenset(ALLOWED_CHAINS)
 FETCH_BATCH = 500
 
@@ -366,7 +366,7 @@ def emit_flyer_push_stats(payload: dict) -> None:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        description="Send Web Push for new flyer (Eurospin/Kaufland/Plodine)."
+        description="Send Web Push for new flyer (Eurospin/Kaufland/Plodine/Lidl/Spar/Studenac)."
     )
     p.add_argument(
         "--limit",
@@ -403,7 +403,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="CHAIN",
         help=(
             "Pošalji JEDAN test push (preskače detekciju; flyer_week=TEST-…). "
-            "Samo Eurospin/Kaufland/Plodine. Obavezno uz --send i --only-endpoint-hash."
+            "Samo Eurospin/Kaufland/Plodine/Lidl/Spar/Studenac. Obavezno uz --send i --only-endpoint-hash."
         ),
     )
     return p.parse_args(argv)

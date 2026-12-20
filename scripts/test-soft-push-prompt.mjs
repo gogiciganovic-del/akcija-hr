@@ -45,7 +45,7 @@ const flyerOnly = {
 const neither = {
   id: "3",
   barcode: "12",
-  chain: "Lidl",
+  chain: "Konzum",
   name: "Bez tracka",
 };
 
@@ -63,6 +63,14 @@ assert(
 
 assert(resolveSoftPushOffer(neither) === null, "neither → null");
 assert(resolveSoftPushOffer(null) === null, "null product");
+
+const lidlFlyer = { id: "4", barcode: null, chain: "Lidl", name: "Lidl letak" };
+const lidlOffer = resolveSoftPushOffer(lidlFlyer);
+assert(lidlOffer?.kind === "flyer", "Lidl bez barkoda → flyer");
+assert(
+  lidlOffer.message.includes("Lidl"),
+  `Lidl flyer message, got ${lidlOffer?.message}`
+);
 
 // barkod ima prednost nad letkom
 const both = { ...withBarcode, chain: "Eurospin" };

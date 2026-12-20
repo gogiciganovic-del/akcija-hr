@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import {
   FLYER_ENABLE_FAIL_MSG,
   FLYER_FOLLOW_CHAINS,
+  FLYER_FOLLOW_MAX_CHAINS,
   isFlyerFollowChain,
   needsEnableBeforeFollow,
   normalizeFollowedChains,
@@ -19,34 +20,67 @@ import {
 } from "../src/lib/pushFlyerFollow.js";
 import { resolveTrackedBarcodesForUpsert } from "../src/lib/pushTrackedBarcodes.js";
 
-assert.deepEqual(FLYER_FOLLOW_CHAINS, ["Eurospin", "Kaufland", "Plodine"]);
+assert.deepEqual(FLYER_FOLLOW_CHAINS, [
+  "Eurospin",
+  "Kaufland",
+  "Plodine",
+  "Lidl",
+  "Spar",
+  "Studenac",
+]);
+assert.equal(FLYER_FOLLOW_MAX_CHAINS, 6);
 assert.equal(isFlyerFollowChain("Kaufland"), true);
-assert.equal(isFlyerFollowChain("Lidl"), false);
+assert.equal(isFlyerFollowChain("Lidl"), true);
+assert.equal(isFlyerFollowChain("Spar"), true);
+assert.equal(isFlyerFollowChain("Studenac"), true);
+assert.equal(isFlyerFollowChain("Konzum"), false);
 assert.equal(isFlyerFollowChain(""), false);
 
 // Nedopušteni lanac odbijen
-const bad = planFollowChain([], "Lidl");
+const bad = planFollowChain([], "Konzum");
 assert.equal(bad.ok, false);
 assert.equal(bad.reason, "not_allowed");
 
-// Max 3
+// Lidl / Spar / Studenac dopušteni
+for (const c of ["Lidl", "Spar", "Studenac"]) {
+  const r = planFollowChain([], c);
+  assert.equal(r.ok, true, c);
+  assert.deepEqual(r.chains, [c]);
+}
+
+// Max 6
 let cur = [];
 for (const c of FLYER_FOLLOW_CHAINS) {
   const r = planFollowChain(cur, c);
   assert.equal(r.ok, true, c);
   cur = r.chains;
 }
-assert.equal(cur.length, 3);
+assert.equal(cur.length, 6);
+assert.equal(cur.length, FLYER_FOLLOW_MAX_CHAINS);
 
 // Već u listi: ok bez rasta
 const again = planFollowChain(["Eurospin"], "Eurospin");
 assert.equal(again.ok, true);
 assert.deepEqual(again.chains, ["Eurospin"]);
 
-// Četvrti (nedopušten) uz puna 3 — not_allowed; max kad bi bio dopušten
-const over = planFollowChain(cur, "Lidl");
+// Sedmi (nedopušten) uz punih 6 — not_allowed
+const over = planFollowChain(cur, "Konzum");
 assert.equal(over.ok, false);
 assert.equal(over.reason, "not_allowed");
+
+// 7 lanaca: normalize reže na 6; Konzum ispada
+assert.deepEqual(
+  normalizeFollowedChains([
+    "Eurospin",
+    "Kaufland",
+    "Plodine",
+    "Lidl",
+    "Spar",
+    "Studenac",
+    "Konzum",
+  ]),
+  ["Eurospin", "Kaufland", "Plodine", "Lidl", "Spar", "Studenac"]
+);
 
 // Unfollow
 const gone = planUnfollowChain(["Eurospin", "Kaufland"], "Eurospin");
@@ -55,15 +89,16 @@ assert.deepEqual(gone.chains, ["Kaufland"]);
 
 assert.deepEqual(
   normalizeFollowedChains([
-    "Lidl",
+    "Konzum",
     "Eurospin",
     "Eurospin",
     "x",
     "Plodine",
     "Kaufland",
+    "Lidl",
     "extra",
   ]),
-  ["Eurospin", "Plodine", "Kaufland"]
+  ["Eurospin", "Plodine", "Kaufland", "Lidl"]
 );
 
 // --- granted bez pretplate → mora enable (ne gledaj samo permission) ---
@@ -95,6 +130,30 @@ assert.equal(
 assert.equal(
   shouldShowFlyerFollowButton({
     chain: "Lidl",
+    isSupported: true,
+    permission: "default",
+  }),
+  true
+);
+assert.equal(
+  shouldShowFlyerFollowButton({
+    chain: "Spar",
+    isSupported: true,
+    permission: "default",
+  }),
+  true
+);
+assert.equal(
+  shouldShowFlyerFollowButton({
+    chain: "Studenac",
+    isSupported: true,
+    permission: "default",
+  }),
+  true
+);
+assert.equal(
+  shouldShowFlyerFollowButton({
+    chain: "Konzum",
     isSupported: true,
     permission: "default",
   }),

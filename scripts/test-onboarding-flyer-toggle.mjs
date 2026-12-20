@@ -8,6 +8,11 @@ import {
   applyFlyerFollowDelta,
   planFlyerFollowDelta,
 } from "../src/lib/onboardingFlyerSync.js";
+import {
+  FLYER_FOLLOW_CHAINS,
+  FLYER_FOLLOW_MAX_CHAINS,
+  isFlyerFollowChain,
+} from "../src/lib/pushFlyerFollow.js";
 
 function mockApis({ failFollowFor = null, failUnfollowFor = null } = {}) {
   const calls = [];
@@ -39,6 +44,20 @@ function printCalls(label, calls) {
   console.log(`${label}: ${line}`);
 }
 
+assert.deepEqual(FLYER_FOLLOW_CHAINS, [
+  "Eurospin",
+  "Kaufland",
+  "Plodine",
+  "Lidl",
+  "Spar",
+  "Studenac",
+]);
+assert.equal(FLYER_FOLLOW_MAX_CHAINS, 6);
+assert.equal(isFlyerFollowChain("Lidl"), true);
+assert.equal(isFlyerFollowChain("Spar"), true);
+assert.equal(isFlyerFollowChain("Studenac"), true);
+assert.equal(isFlyerFollowChain("Konzum"), false);
+
 // --- plan ---
 {
   const d = planFlyerFollowDelta(["Kaufland"], ["Kaufland", "Plodine"]);
@@ -57,6 +76,34 @@ function printCalls(label, calls) {
   assert.deepEqual(d.toFollow, ["Plodine"]);
   assert.deepEqual(d.toUnfollow, ["Kaufland"]);
   assert.deepEqual(d.nextFollowed, ["Plodine"]);
+}
+{
+  const d = planFlyerFollowDelta(["Lidl"], ["Lidl", "Spar", "Studenac"]);
+  assert.deepEqual(d.toFollow, ["Spar", "Studenac"]);
+  assert.deepEqual(d.toUnfollow, []);
+  assert.deepEqual(d.nextFollowed, ["Lidl", "Spar", "Studenac"]);
+}
+{
+  const eligible = FLYER_FOLLOW_CHAINS.filter((c) =>
+    ["Lidl", "Spar", "Studenac", "Konzum"].includes(c)
+  );
+  assert.deepEqual(eligible, ["Lidl", "Spar", "Studenac"]);
+  const d = planFlyerFollowDelta([], eligible);
+  assert.deepEqual(d.nextFollowed, ["Lidl", "Spar", "Studenac"]);
+}
+{
+  const seven = [
+    "Eurospin",
+    "Kaufland",
+    "Plodine",
+    "Lidl",
+    "Spar",
+    "Studenac",
+    "Konzum",
+  ];
+  const eligible = FLYER_FOLLOW_CHAINS.filter((c) => seven.includes(c));
+  assert.equal(eligible.length, 6);
+  assert.equal(eligible.includes("Konzum"), false);
 }
 
 // (a) uključi Kaufland pa isključi → unfollowChain(Kaufland)
@@ -174,6 +221,31 @@ function printCalls(label, calls) {
   }
   printCalls("(d2) unfollow fails", api.calls);
   assert.equal(threw, true);
+}
+
+// Lidl / Spar / Studenac: uključi Lidl pa dodaj Spar i Studenac
+{
+  const api = mockApis();
+  const on = await applyFlyerFollowDelta({
+    previousFollowed: [],
+    nextEligible: ["Lidl"],
+    followChain: api.followChain,
+    unfollowChain: api.unfollowChain,
+  });
+  assert.deepEqual(on.followed, ["Lidl"]);
+  api.calls.length = 0;
+  const r = await applyFlyerFollowDelta({
+    previousFollowed: ["Lidl"],
+    nextEligible: ["Lidl", "Spar", "Studenac"],
+    followChain: api.followChain,
+    unfollowChain: api.unfollowChain,
+  });
+  printCalls("add Spar+Studenac after Lidl", api.calls);
+  assert.deepEqual(api.calls, [
+    { op: "followChain", chain: "Spar" },
+    { op: "followChain", chain: "Studenac" },
+  ]);
+  assert.deepEqual(r.followed, ["Lidl", "Spar", "Studenac"]);
 }
 
 console.log("OK test-onboarding-flyer-toggle");

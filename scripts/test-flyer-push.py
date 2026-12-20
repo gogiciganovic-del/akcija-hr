@@ -161,16 +161,16 @@ args_tf_bad = parse_args(
         "1",
         "--send",
         "--test-fire",
-        "Lidl",
+        "Konzum",
         "--only-endpoint-hash",
         "deadbeefcafe",
     ]
 )
 try:
     validate_test_fire_args(args_tf_bad)
-    raise AssertionError("test-fire Lidl must fail")
+    raise AssertionError("test-fire Konzum must fail")
 except SystemExit as e:
-    assert_("nedopušten" in str(e) and "Lidl" in str(e), str(e))
+    assert_("nedopušten" in str(e) and "Konzum" in str(e), str(e))
 
 # validan
 args_tf_ok = parse_args(
@@ -186,6 +186,20 @@ args_tf_ok = parse_args(
 )
 assert_(validate_test_fire_args(args_tf_ok) == "Eurospin", "ok chain")
 assert_(validate_test_fire_args(parse_args(["--limit", "1"])) is None, "no flag")
+
+for allowed in ("Lidl", "Spar", "Studenac"):
+    args_tf_new = parse_args(
+        [
+            "--limit",
+            "1",
+            "--send",
+            "--test-fire",
+            allowed,
+            "--only-endpoint-hash",
+            "aabbccddeeff",
+        ]
+    )
+    assert_(validate_test_fire_args(args_tf_new) == allowed, f"ok {allowed}")
 
 # build_test_fire_jobs: jedan uređaj, TEST week u payload/tag; pravi tjedan nije u ključu
 sub_a = make_sub("s1", "https://push.example/a", ["Kaufland"])
@@ -208,12 +222,23 @@ assert_(real_week not in tf_jobs[0]["payload"]["tag"], tf_jobs[0]["payload"]["ta
 rows = [
     {"chain": "Eurospin", "would_fire": True, "week": "2026-W44"},
     {"chain": "Lidl", "would_fire": True, "week": "2026-W44"},
+    {"chain": "Spar", "would_fire": True, "week": "2026-W44"},
+    {"chain": "Studenac", "would_fire": True, "week": "2026-W44"},
+    {"chain": "Konzum", "would_fire": True, "week": "2026-W44"},
     {"chain": "Kaufland", "would_fire": False, "week": "2026-W44"},
     {"chain": "Plodine", "would_fire": True, "week": "2026-W44"},
 ]
 fires = firing_chains(rows)
-assert_([r["chain"] for r in fires] == ["Eurospin", "Plodine"], fires)
-assert_(ALLOWED_CHAINS == ("Eurospin", "Kaufland", "Plodine"), ALLOWED_CHAINS)
+assert_(
+    [r["chain"] for r in fires]
+    == ["Eurospin", "Lidl", "Spar", "Studenac", "Plodine"],
+    fires,
+)
+assert_(
+    ALLOWED_CHAINS
+    == ("Eurospin", "Kaufland", "Plodine", "Lidl", "Spar", "Studenac"),
+    ALLOWED_CHAINS,
+)
 
 # --- nepraćeni lanac ---
 subs = {

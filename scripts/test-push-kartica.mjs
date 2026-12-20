@@ -47,7 +47,9 @@ assert.equal(
   firstPreferredFlyerChain(["Konzum", "Kaufland", "Plodine"]),
   "Kaufland"
 );
-assert.equal(firstPreferredFlyerChain(["Lidl", "Konzum"]), null);
+assert.equal(firstPreferredFlyerChain(["Lidl", "Konzum"]), "Lidl");
+assert.equal(firstPreferredFlyerChain(["Konzum", "Spar"]), "Spar");
+assert.equal(firstPreferredFlyerChain(["Konzum"]), null);
 assert.equal(firstPreferredFlyerChain([]), null);
 
 // --- resolvePushKarticaChain ---
@@ -64,13 +66,37 @@ assert.equal(firstPreferredFlyerChain([]), null);
     actionChain: "Lidl",
     preferredStores: ["Konzum", "Kaufland"],
   });
-  assert.equal(r.chain, "Kaufland", "fallback preferred");
-  assert.equal(r.unsupportedActionChain, "Lidl");
+  assert.equal(r.chain, "Lidl");
+  assert.equal(r.unsupportedActionChain, null);
+}
+{
+  const r = resolvePushKarticaChain({
+    actionChain: "Spar",
+    preferredStores: ["Konzum"],
+  });
+  assert.equal(r.chain, "Spar");
+  assert.equal(r.unsupportedActionChain, null);
+}
+{
+  const r = resolvePushKarticaChain({
+    actionChain: "Studenac",
+    preferredStores: ["Tommy"],
+  });
+  assert.equal(r.chain, "Studenac");
+  assert.equal(r.unsupportedActionChain, null);
 }
 {
   const r = resolvePushKarticaChain({
     actionChain: "Konzum",
-    preferredStores: ["Lidl"],
+    preferredStores: ["Kaufland"],
+  });
+  assert.equal(r.chain, "Kaufland", "fallback preferred");
+  assert.equal(r.unsupportedActionChain, "Konzum");
+}
+{
+  const r = resolvePushKarticaChain({
+    actionChain: "Konzum",
+    preferredStores: ["Tommy"],
   });
   assert.equal(r.chain, null);
   assert.equal(r.unsupportedActionChain, "Konzum");
@@ -172,6 +198,21 @@ assert.equal(firstPreferredFlyerChain([]), null);
   );
   assert.equal(
     shouldShowPushKartica({ ...base, chain: "Lidl" }),
+    true,
+    "Lidl dopušten"
+  );
+  assert.equal(
+    shouldShowPushKartica({ ...base, chain: "Spar" }),
+    true,
+    "Spar dopušten"
+  );
+  assert.equal(
+    shouldShowPushKartica({ ...base, chain: "Studenac" }),
+    true,
+    "Studenac dopušten"
+  );
+  assert.equal(
+    shouldShowPushKartica({ ...base, chain: "Konzum" }),
     false,
     "nepodržan lanac UI"
   );
@@ -226,10 +267,10 @@ assert.equal(firstPreferredFlyerChain([]), null);
   );
 }
 
-// favorit bez softa (npr. Lidl bez barkoda) + preferred Kaufland → kartica OK
+// favorit bez softa (npr. Konzum bez barkoda) + preferred Kaufland → kartica OK
 {
   const softStorage = memoryStorage();
-  const product = { barcode: "12", chain: "Lidl", name: "X" };
+  const product = { barcode: "12", chain: "Konzum", name: "X" };
   const softWins = shouldShowSoftPushPrompt({
     pushStatus: "prompt",
     product,
@@ -237,10 +278,10 @@ assert.equal(firstPreferredFlyerChain([]), null);
   });
   assert.equal(softWins, false, "soft ne može");
   const resolved = resolvePushKarticaChain({
-    actionChain: "Lidl",
+    actionChain: "Konzum",
     preferredStores: ["Kaufland"],
   });
-  assert.equal(resolved.unsupportedActionChain, "Lidl");
+  assert.equal(resolved.unsupportedActionChain, "Konzum");
   assert.equal(resolved.chain, "Kaufland");
   assert.equal(
     shouldShowPushKartica({
@@ -252,6 +293,27 @@ assert.equal(firstPreferredFlyerChain([]), null);
     }),
     true,
     "fallback preferred prikaz"
+  );
+}
+
+// Lidl bez barkoda: kartica se smije ponuditi za Lidl
+{
+  const resolved = resolvePushKarticaChain({
+    actionChain: "Lidl",
+    preferredStores: ["Kaufland"],
+  });
+  assert.equal(resolved.chain, "Lidl");
+  assert.equal(resolved.unsupportedActionChain, null);
+  assert.equal(
+    shouldShowPushKartica({
+      pushStatus: "prompt",
+      chain: resolved.chain,
+      followedChains: [],
+      storage: memoryStorage(),
+      softTakesPriority: false,
+    }),
+    true,
+    "kartica za Lidl"
   );
 }
 
