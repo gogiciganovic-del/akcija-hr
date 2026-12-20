@@ -374,7 +374,7 @@ function SubstituteLineActions({ hasOverride, onOpen, onClear }) {
   );
 }
 
-export function CartPage() {
+export function CartPage({ holidayIntent = 0, onHolidayIntentConsumed = null }) {
   const initialDraft = loadCartDraft();
   const [selectedChain, setSelectedChain] = useState(initialDraft.selectedChain);
   const [items, setItems] = useState(initialDraft.items);
@@ -412,6 +412,14 @@ export function CartPage() {
     if (!showHolidayCarts || holidayCarts.length === 0) return;
     trackBlagdanskaListaPrikazana();
   }, [showHolidayCarts, holidayCarts.length]);
+
+  // Dolazak s početne kartice „Božićna košarica”: bez trgovine otvori izbor trgovine.
+  useEffect(() => {
+    if (!holidayIntent) return;
+    if (!selectedChain) setChainMenuOpen(true);
+    if (typeof onHolidayIntentConsumed === "function") onHolidayIntentConsumed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [holidayIntent]);
 
   const clearCartState = useCallback(() => {
     setItems([]);
@@ -896,6 +904,7 @@ export function CartPage() {
       {!selectedChain && (
         <p className="px-4 text-center py-8" style={{ color: "rgba(255,255,255,0.25)", fontSize: 13 }}>
           Odaberi trgovinu da kreneš sastavljati popis.
+          {holidayCarts.length > 0 && " Zatim dodaj Božićnu košaricu jednim dodirom."}
         </p>
       )}
 

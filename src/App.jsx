@@ -98,6 +98,7 @@ export default function App() {
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [preferredStoresTick, setPreferredStoresTick] = useState(0);
   const [softPushOffer, setSoftPushOffer] = useState(null);
+  const [holidayIntent, setHolidayIntent] = useState(0);
   const [softPushBusy, setSoftPushBusy] = useState(false);
   const [softPushFeedback, setSoftPushFeedback] = useState(null);
   const [pushKarticaOffer, setPushKarticaOffer] = useState(null);
@@ -570,6 +571,11 @@ export default function App() {
         favoritesLoading={favoritesLoading}
         preferredStoresTick={preferredStoresTick}
         onEarlyEngage={cancelOnboardingForSession}
+        onOpenHolidayCart={() => {
+          cancelOnboardingForSession();
+          setHolidayIntent((n) => n + 1);
+          goTab("cart");
+        }}
       />
     ),
     search: (
@@ -596,7 +602,11 @@ export default function App() {
         onGoFav={() => goTab("fav")}
       />
     ),
-    cart: <CartPage onProductSelect={handleProductSelect} />,
+    cart: <CartPage
+        onProductSelect={handleProductSelect}
+        holidayIntent={holidayIntent}
+        onHolidayIntentConsumed={() => setHolidayIntent(0)}
+      />,
     fav: (
       <FavoritesPage
         favorites={favorites}

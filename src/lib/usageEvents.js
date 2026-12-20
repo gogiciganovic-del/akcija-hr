@@ -281,6 +281,15 @@ export function trackBfTrakaKlik() {
   track("bf_traka_klik");
 }
 
+/** Božićna kartica na Homeu — samo ime događaja, bez sadržaja. */
+export function trackBozicnaKarticaPrikazana() {
+  track("bozicna_kartica_prikazana");
+}
+
+export function trackBozicnaKarticaKlik() {
+  track("bozicna_kartica_klik");
+}
+
 /** kosarica_dodan — samo ime; samo kad je stavka stvarno dodana. */
 export function shouldTrackKosaricaDodan(ok) {
   return ok === true;

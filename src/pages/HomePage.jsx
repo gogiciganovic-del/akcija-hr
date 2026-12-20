@@ -34,10 +34,14 @@ import {
   selectTopDiscounts,
   shouldShowTopDiscountStrip,
 } from "../lib/topDiscounts";
+import { shouldShowHolidayCard } from "../lib/holidayCard";
+import { getHolidayCarts } from "../lib/holidayCarts";
 import {
   trackAkcijePrikaziJos,
   trackBfTrakaKlik,
   trackBfTrakaPrikazana,
+  trackBozicnaKarticaKlik,
+  trackBozicnaKarticaPrikazana,
   trackLetakPratim,
   trackLetakPrestani,
   trackPonudaDanaTap,
@@ -391,9 +395,11 @@ export function HomePage({
   favoritesLoading = false,
   preferredStoresTick = 0,
   onEarlyEngage = null,
+  onOpenHolidayCart = null,
 }) {
   const scrollRef = useRef(null);
   const bfStripTrackedRef = useRef(false);
+  const holidayCardTrackedRef = useRef(false);
   const [activeCat, setActiveCat] = useState(null);
   const [specialFilter, setSpecialFilter] = useState(null);
   const [selectedStore, setSelectedStore] = useState(null);
@@ -480,6 +486,12 @@ export function HomePage({
     trackBfTrakaPrikazana();
   }, [loading, specialFilter, storeProducts]);
 
+  useEffect(() => {
+    if (!showHolidayCard || holidayCardTrackedRef.current) return;
+    holidayCardTrackedRef.current = true;
+    trackBozicnaKarticaPrikazana();
+  }, [showHolidayCard]);
+
   const handleStoreSelect = useCallback((storeId) => {
     setSelectedStore((prev) => (prev === storeId ? null : storeId));
     setActiveCat(null);
@@ -563,6 +575,16 @@ export function HomePage({
     !isExpiringMode &&
     bfWindowOpen &&
     topDiscountPicks.length > 0;
+  const holidayList = getHolidayCarts()[0] || null;
+  const showHolidayCard =
+    Boolean(holidayList) &&
+    typeof onOpenHolidayCart === "function" &&
+    !isNovoMode &&
+    !isExpiringMode &&
+    shouldShowHolidayCard(new Date(), {
+      isDev: import.meta.env.DEV,
+      search: typeof window !== "undefined" ? window.location.search : "",
+    });
   const hotProducts = rankHotDeals(products);
   const expiringTodayProducts = products.filter((p) => isExpiringTodayProduct(p));
   const expiringTodayIds = new Set(expiringTodayProducts.map((p) => p.id));
@@ -734,6 +756,31 @@ export function HomePage({
           favorites={favorites}
           favoritesLoading={favoritesLoading}
         />
+      )}
+
+      {/* Božićna košarica — kartica do 24.12., vodi u tab Košarica. */}
+      {showHolidayCard && (
+        <section className="px-4 mb-2.5" data-testid="home-holiday-card">
+          <button
+            type="button"
+            onClick={() => {
+              trackBozicnaKarticaKlik();
+              onOpenHolidayCart();
+            }}
+            className="w-full text-left rounded-2xl px-4 py-3.5"
+            style={{
+              background: "rgba(0,255,136,0.07)",
+              border: "1px solid rgba(0,255,136,0.22)",
+            }}
+          >
+            <p className="font-black text-white" style={{ fontSize: 15, letterSpacing: "-0.02em" }}>
+              🎄 {holidayList.title}
+            </p>
+            <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, marginTop: 3 }}>
+              {holidayList.items.length} proizvoda — usporedi cijene u trgovinama jednim dodirom
+            </p>
+          </button>
+        </section>
       )}
 
       {/* Kompaktna traka najvećih popusta — iznad Ponude dana, bez novog upita. */}

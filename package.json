@@ -36,6 +36,7 @@
     "test:push-kartica": "node scripts/test-push-kartica.mjs",
     "test:home-akcije-links": "node scripts/test-home-akcije-links.mjs",
     "test:holiday-carts": "node scripts/test-holiday-carts.mjs",
+    "test:holiday-card": "node scripts/test-holiday-card.mjs",
     "test:share-cart-text": "node scripts/test-share-cart-text.mjs",
     "test:return-buckets": "node scripts/test-return-buckets.mjs",
     "test:top-discounts": "node scripts/test-top-discounts.mjs",
