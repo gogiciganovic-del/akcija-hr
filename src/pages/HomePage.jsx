@@ -486,12 +486,6 @@ export function HomePage({
     trackBfTrakaPrikazana();
   }, [loading, specialFilter, storeProducts]);
 
-  useEffect(() => {
-    if (!showHolidayCard || holidayCardTrackedRef.current) return;
-    holidayCardTrackedRef.current = true;
-    trackBozicnaKarticaPrikazana();
-  }, [showHolidayCard]);
-
   const handleStoreSelect = useCallback((storeId) => {
     setSelectedStore((prev) => (prev === storeId ? null : storeId));
     setActiveCat(null);
@@ -585,6 +579,13 @@ export function HomePage({
       isDev: import.meta.env.DEV,
       search: typeof window !== "undefined" ? window.location.search : "",
     });
+  // Nakon deklaracije showHolidayCard (inače TDZ pad pri renderu).
+  useEffect(() => {
+    if (!showHolidayCard || holidayCardTrackedRef.current) return;
+    holidayCardTrackedRef.current = true;
+    trackBozicnaKarticaPrikazana();
+  }, [showHolidayCard]);
+
   const hotProducts = rankHotDeals(products);
   const expiringTodayProducts = products.filter((p) => isExpiringTodayProduct(p));
   const expiringTodayIds = new Set(expiringTodayProducts.map((p) => p.id));

@@ -40,6 +40,10 @@ assert.match(home, /shouldShowHolidayCard/);
 assert.match(home, /trackBozicnaKarticaPrikazana/);
 assert.match(home, /trackBozicnaKarticaKlik/);
 assert.match(home, /onOpenHolidayCart/);
+// Regresija: useEffect s [showHolidayCard] mora doći NAKON deklaracije (inače pad pri renderu).
+const declAt = home.indexOf("const showHolidayCard =");
+const depsAt = home.indexOf("[showHolidayCard]");
+assert.ok(declAt > 0 && depsAt > declAt, "showHolidayCard mora biti deklariran prije useEffect-a koji ga koristi");
 
 const app = read("../src/App.jsx");
 assert.match(app, /onOpenHolidayCart=/);
