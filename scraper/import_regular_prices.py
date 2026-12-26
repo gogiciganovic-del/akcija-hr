@@ -21,7 +21,7 @@ import os
 import re
 import sys
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -66,6 +66,7 @@ def _price_changes_max_warn() -> int:
 
 
 SHRINK_RATIO = 0.5
+TOUCH_AFTER_DAYS = 6
 
 
 def chain_shrunk(new_count: int, previous_count: int | None) -> bool:
@@ -79,12 +80,38 @@ def chain_shrunk(new_count: int, previous_count: int | None) -> bool:
     return int(new_count) < prev * SHRINK_RATIO
 
 
+def parse_touched_at(value) -> datetime | None:
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        dt = value
+    else:
+        raw = str(value).strip().replace("Z", "+00:00")
+        try:
+            dt = datetime.fromisoformat(raw)
+        except ValueError:
+            return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def should_touch_chain(touched_at, now: datetime | None = None) -> bool:
+    """True ako lanac treba tjedni touch: nema touched_at ili je stariji od 6 dana."""
+    now = now or datetime.now(timezone.utc)
+    parsed = parse_touched_at(touched_at)
+    if parsed is None:
+        return True
+    return (now - parsed) > timedelta(days=TOUCH_AFTER_DAYS)
+
+
 def emit_import_stats(
     *,
     ok: bool,
     chains: list[str],
     upserted: int,
     written: int = 0,
+    touched_chains: list[str] | None = None,
     price_changes: int,
     size_changes: int,
     price_changes_by_chain: dict[str, int] | None = None,
@@ -104,6 +131,7 @@ def emit_import_stats(
         "chains": chains,
         "upserted": upserted,
         "written": written,
+        "touched_chains": list(touched_chains or []),
         "price_changes": price_changes,
         "size_changes": size_changes,
         "price_changes_by_chain": dict(price_changes_by_chain or {}),
@@ -396,30 +424,48 @@ def insert_price_history(client, changes: list[dict]) -> int:
     return total
 
 
-def fetch_import_row_count(client, chain_label: str) -> int | None:
+def fetch_chain_imports(client) -> dict[str, dict]:
+    """Jedan upit: row_count i touched_at za sve lance."""
     res = (
         client.table("regular_price_imports")
-        .select("row_count")
-        .eq("chain", chain_label)
-        .limit(1)
+        .select("chain, row_count, touched_at")
         .execute()
     )
-    rows = res.data or []
-    if not rows:
-        return None
-    try:
-        return int(rows[0].get("row_count"))
-    except (TypeError, ValueError):
-        return None
+    out: dict[str, dict] = {}
+    for row in res.data or []:
+        chain = str(row.get("chain") or "").strip()
+        if not chain:
+            continue
+        count = None
+        try:
+            if row.get("row_count") is not None:
+                count = int(row.get("row_count"))
+        except (TypeError, ValueError):
+            count = None
+        out[chain] = {
+            "row_count": count,
+            "touched_at": row.get("touched_at"),
+        }
+    return out
 
 
-def record_chain_import(client, chain: str, imported_at: str, row_count: int) -> None:
+def record_chain_import(
+    client,
+    chain: str,
+    imported_at: str,
+    row_count: int,
+    *,
+    touch: bool,
+) -> None:
+    payload = {
+        "chain": chain,
+        "imported_at": imported_at,
+        "row_count": int(row_count),
+    }
+    if touch:
+        payload["touched_at"] = imported_at
     client.table("regular_price_imports").upsert(
-        {
-            "chain": chain,
-            "imported_at": imported_at,
-            "row_count": int(row_count),
-        },
+        payload,
         on_conflict="chain",
     ).execute()
 
@@ -437,13 +483,18 @@ def _rpc_written(data) -> int:
         return 0
 
 
-def upsert_batches(client, rows: list[dict], *, imported_at: str) -> tuple[int, int]:
+def upsert_batches(
+    client, rows: list[dict], *, imported_at: str, touch: bool
+) -> tuple[int, int]:
     """Pošalji retke RPC-u. Vrati (poslano, stvarno upisano)."""
     sent = 0
     written = 0
     for i in range(0, len(rows), BATCH_SIZE):
         batch = [{**row, "updated_at": imported_at} for row in rows[i : i + BATCH_SIZE]]
-        res = client.rpc("upsert_regular_prices", {"rows": batch}).execute()
+        res = client.rpc(
+            "upsert_regular_prices",
+            {"rows": batch, "p_touch": bool(touch)},
+        ).execute()
         sent += len(batch)
         written += _rpc_written(res.data)
         print(f"  sent {sent}/{len(rows)} written {written}")
@@ -482,9 +533,11 @@ def main() -> int:
     chains = [c.strip().lower() for c in args.chains.split(",") if c.strip()]
     client = create_client(url.strip().strip('"'), key.strip().strip('"'))
     imported_at = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(timezone.utc)
+    chain_imports = fetch_chain_imports(client)
 
     all_rows: list[dict] = []
-    imported_chains: list[tuple[str, int]] = []
+    imported_chains: list[tuple[str, int, bool]] = []
     shrink_warnings: list[str] = []
     for slug in chains:
         chain_dir = args.input / slug
@@ -492,7 +545,8 @@ def main() -> int:
         rows = aggregate_chain(slug, chain_dir)
         print(f"  → {len(rows)} unique barcodes (min price)")
         label = CHAIN_LABEL.get(slug)
-        prev_count = fetch_import_row_count(client, label) if label else None
+        prev = chain_imports.get(label) if label else None
+        prev_count = prev.get("row_count") if prev else None
         if chain_shrunk(len(rows), prev_count):
             print(
                 f"  ! skip {slug}: chain_shrunk "
@@ -504,7 +558,9 @@ def main() -> int:
             continue
         all_rows.extend(rows)
         if label:
-            imported_chains.append((label, len(rows)))
+            touch = should_touch_chain(prev.get("touched_at") if prev else None, now)
+            print(f"  touch={touch}")
+            imported_chains.append((label, len(rows), touch))
 
     if not all_rows:
         print("No rows to import.")
@@ -513,6 +569,7 @@ def main() -> int:
             chains=chains,
             upserted=0,
             written=0,
+            touched_chains=[],
             price_changes=0,
             size_changes=0,
             extra_warnings=["no_rows", *shrink_warnings],
@@ -588,19 +645,25 @@ def main() -> int:
     print(f"Upserting {len(deduped)} rows into regular_prices ...")
     sent_total = 0
     written_total = 0
-    for label, row_count in imported_chains:
+    touched_chains: list[str] = []
+    for label, row_count, touch in imported_chains:
         chain_rows = [row for row in deduped if row.get("chain") == label]
-        print(f"  {label}: {len(chain_rows)} rows")
-        sent, written = upsert_batches(client, chain_rows, imported_at=imported_at)
+        print(f"  {label}: {len(chain_rows)} rows touch={touch}")
+        sent, written = upsert_batches(
+            client, chain_rows, imported_at=imported_at, touch=touch
+        )
         sent_total += sent
         written_total += written
-        record_chain_import(client, label, imported_at, row_count)
+        record_chain_import(client, label, imported_at, row_count, touch=touch)
+        if touch:
+            touched_chains.append(label)
     print("Done.")
     emit_import_stats(
         ok=True,
         chains=chains,
         upserted=sent_total,
         written=written_total,
+        touched_chains=touched_chains,
         price_changes=len(price_changes),
         size_changes=len(size_changes),
         price_changes_by_chain=dict(price_by_chain),

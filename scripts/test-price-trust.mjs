@@ -1,5 +1,5 @@
 /**
- * productDateLabel: redovna / akcija / stale / null updated_at / datum lanca.
+ * productDateLabel: redovna / akcija / stale / null updated_at.
  * Pokreni: npm run test:price-trust
  */
 import { productDateLabel } from "../src/lib/priceTrust.js";
@@ -11,8 +11,6 @@ function assert(cond, msg) {
 const freshIso = new Date().toISOString();
 const staleIso = new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString();
 const saleIso = "2026-11-01T12:00:00Z";
-const chainFreshIso = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
-const chainStaleIso = new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString();
 
 const regularFresh = productDateLabel({
   priceSource: "regular",
@@ -55,75 +53,5 @@ const saleNoDate = productDateLabel({
   scrapedAt: null,
 });
 assert(saleNoDate === null, `sale null scrapedAt → null, got ${JSON.stringify(saleNoDate)}`);
-
-const chainOverridesStaleRow = productDateLabel(
-  {
-    priceSource: "regular",
-    scrapedAt: staleIso,
-    chain: "Lidl",
-  },
-  chainFreshIso
-);
-assert(
-  chainOverridesStaleRow &&
-    chainOverridesStaleRow.startsWith("Cijena iz cjenika od ") &&
-    !chainOverridesStaleRow.includes("možda nije aktualna"),
-  `chain date must override stale row updated_at, got ${JSON.stringify(chainOverridesStaleRow)}`
-);
-
-const chainStaleOverridesFreshRow = productDateLabel(
-  {
-    priceSource: "regular",
-    scrapedAt: freshIso,
-    chain: "Lidl",
-  },
-  chainStaleIso
-);
-assert(
-  chainStaleOverridesFreshRow &&
-    chainStaleOverridesFreshRow.includes("možda nije aktualna"),
-  `stale chain date must warn even if row updated_at is fresh, got ${JSON.stringify(chainStaleOverridesFreshRow)}`
-);
-
-const fallbackFresh = productDateLabel(
-  {
-    priceSource: "regular",
-    scrapedAt: freshIso,
-    chain: "Lidl",
-  },
-  null
-);
-assert(
-  fallbackFresh &&
-    fallbackFresh.startsWith("Cijena iz cjenika od ") &&
-    !fallbackFresh.includes("možda nije aktualna"),
-  `missing chain date falls back to scrapedAt, got ${JSON.stringify(fallbackFresh)}`
-);
-
-const fallbackStale = productDateLabel(
-  {
-    priceSource: "regular",
-    scrapedAt: staleIso,
-    chain: "Lidl",
-  },
-  undefined
-);
-assert(
-  fallbackStale && fallbackStale.includes("možda nije aktualna"),
-  `missing chain date fallback keeps stale warning, got ${JSON.stringify(fallbackStale)}`
-);
-
-const chainOnly = productDateLabel(
-  {
-    priceSource: "regular",
-    scrapedAt: null,
-    chain: "Konzum",
-  },
-  chainFreshIso
-);
-assert(
-  chainOnly && chainOnly.startsWith("Cijena iz cjenika od "),
-  `chain date alone is enough, got ${JSON.stringify(chainOnly)}`
-);
 
 console.log("OK price-trust productDateLabel");

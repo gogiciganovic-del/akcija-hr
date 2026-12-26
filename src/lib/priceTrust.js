@@ -33,21 +33,14 @@ function isOlderThanDays(iso, days) {
   return Date.now() - d.getTime() > days * 24 * 60 * 60 * 1000;
 }
 
-/** Datum viđenja redovne cijene: uvoz lanca, inače updated_at retka. */
-export function regularSeenAt(product, chainImportedAt) {
-  if (chainImportedAt) return chainImportedAt;
-  return product?.scrapedAt ?? null;
-}
-
 /** Jedna linija datuma za proizvod/akciju — null ako nema podatka. */
-export function productDateLabel(p, chainImportedAt) {
+export function productDateLabel(p) {
   if (!p) return null;
   if (p.priceSource === "regular") {
-    const seenAt = regularSeenAt(p, chainImportedAt);
-    const dayMonth = formatPriceDateDayMonth(seenAt);
+    const dayMonth = formatPriceDateDayMonth(p.scrapedAt);
     if (!dayMonth) return null;
     let label = `Cijena iz cjenika od ${dayMonth}`;
-    if (isOlderThanDays(seenAt, REGULAR_PRICE_STALE_DAYS)) {
+    if (isOlderThanDays(p.scrapedAt, REGULAR_PRICE_STALE_DAYS)) {
       label += " · možda nije aktualna";
     }
     return label;

@@ -1,11 +1,16 @@
 -- Zadnji uspješan uvoz cjenika po lancu + upsert redovnih cijena samo kad se red promijeni.
+-- Tjedni touch (p_touch) ponovno upisuje sve retke lanca, kao dosadašnji tjedni uvoz.
 -- Ne pokreće se iz ovog repoa automatski. Idempotentno.
 
 CREATE TABLE IF NOT EXISTS regular_price_imports (
   chain text PRIMARY KEY,
   imported_at timestamptz NOT NULL,
-  row_count integer NOT NULL DEFAULT 0
+  row_count integer NOT NULL DEFAULT 0,
+  touched_at timestamptz
 );
+
+ALTER TABLE regular_price_imports
+  ADD COLUMN IF NOT EXISTS touched_at timestamptz;
 
 ALTER TABLE regular_price_imports ENABLE ROW LEVEL SECURITY;
 
@@ -17,10 +22,15 @@ CREATE POLICY "regular_price_imports_select_public"
 
 GRANT SELECT ON regular_price_imports TO anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.upsert_regular_prices(rows jsonb)
+DROP FUNCTION IF EXISTS public.upsert_regular_prices(jsonb);
+
+CREATE OR REPLACE FUNCTION public.upsert_regular_prices(
+  rows jsonb,
+  p_touch boolean DEFAULT false
+)
 RETURNS integer
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public
 AS $$
 DECLARE
@@ -94,7 +104,7 @@ BEGIN
     quantity_unit = EXCLUDED.quantity_unit,
     product_type = EXCLUDED.product_type,
     updated_at = EXCLUDED.updated_at
-  WHERE (
+  WHERE p_touch OR (
     regular_prices.chain,
     regular_prices.barcode,
     regular_prices.product_id,
@@ -131,11 +141,11 @@ BEGIN
 END;
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.upsert_regular_prices(jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.upsert_regular_prices(jsonb) TO service_role;
+REVOKE EXECUTE ON FUNCTION public.upsert_regular_prices(jsonb, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.upsert_regular_prices(jsonb, boolean) TO service_role;
 
 -- ROLLBACK (ne izvršava se)
--- REVOKE EXECUTE ON FUNCTION public.upsert_regular_prices(jsonb) FROM service_role;
--- DROP FUNCTION IF EXISTS public.upsert_regular_prices(jsonb);
+-- REVOKE EXECUTE ON FUNCTION public.upsert_regular_prices(jsonb, boolean) FROM service_role;
+-- DROP FUNCTION IF EXISTS public.upsert_regular_prices(jsonb, boolean);
 -- DROP POLICY IF EXISTS "regular_price_imports_select_public" ON regular_price_imports;
 -- DROP TABLE IF EXISTS regular_price_imports;

@@ -7,7 +7,6 @@ import {
   priceVerdictText,
 } from "../lib/priceVerdict";
 import { PRICE_DISCLAIMER, productDateLabel } from "../lib/priceTrust";
-import { chainImportDate, loadChainImportDates } from "../lib/chainImportDates";
 import { productDisplayName } from "../lib/productDisplayName";
 import { enqueueCartAdd } from "../lib/cartDraft";
 import { chainFromStoreName } from "../lib/constants";
@@ -80,20 +79,7 @@ export function ProductSheet({
   const { history, loading } = usePriceHistory(product?.barcode, product?.chain);
   const priceVerdict = computePriceVerdict(product?.salePrice, history);
   const priceVerdictLine = priceVerdictText(priceVerdict);
-  const [chainImportDates, setChainImportDates] = useState({});
-  useEffect(() => {
-    let cancelled = false;
-    loadChainImportDates().then((dates) => {
-      if (!cancelled) setChainImportDates(dates || {});
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  const dateLabel = productDateLabel(
-    product,
-    chainImportDate(chainImportDates, product?.chain)
-  );
+  const dateLabel = productDateLabel(product);
   const [listFeedback, setListFeedback] = useState(null); // 'ok' | string error
   const [adding, setAdding] = useState(false);
   const [cheaper, setCheaper] = useState([]);
