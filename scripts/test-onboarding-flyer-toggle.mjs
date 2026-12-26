@@ -51,12 +51,14 @@ assert.deepEqual(FLYER_FOLLOW_CHAINS, [
   "Lidl",
   "Spar",
   "Studenac",
+  "Konzum",
 ]);
-assert.equal(FLYER_FOLLOW_MAX_CHAINS, 6);
+assert.equal(FLYER_FOLLOW_MAX_CHAINS, 7);
 assert.equal(isFlyerFollowChain("Lidl"), true);
 assert.equal(isFlyerFollowChain("Spar"), true);
 assert.equal(isFlyerFollowChain("Studenac"), true);
-assert.equal(isFlyerFollowChain("Konzum"), false);
+assert.equal(isFlyerFollowChain("Konzum"), true);
+assert.equal(isFlyerFollowChain("Tommy"), false);
 
 // --- plan ---
 {
@@ -87,12 +89,12 @@ assert.equal(isFlyerFollowChain("Konzum"), false);
   const eligible = FLYER_FOLLOW_CHAINS.filter((c) =>
     ["Lidl", "Spar", "Studenac", "Konzum"].includes(c)
   );
-  assert.deepEqual(eligible, ["Lidl", "Spar", "Studenac"]);
+  assert.deepEqual(eligible, ["Lidl", "Spar", "Studenac", "Konzum"]);
   const d = planFlyerFollowDelta([], eligible);
-  assert.deepEqual(d.nextFollowed, ["Lidl", "Spar", "Studenac"]);
+  assert.deepEqual(d.nextFollowed, ["Lidl", "Spar", "Studenac", "Konzum"]);
 }
 {
-  const seven = [
+  const eight = [
     "Eurospin",
     "Kaufland",
     "Plodine",
@@ -100,10 +102,12 @@ assert.equal(isFlyerFollowChain("Konzum"), false);
     "Spar",
     "Studenac",
     "Konzum",
+    "Tommy",
   ];
-  const eligible = FLYER_FOLLOW_CHAINS.filter((c) => seven.includes(c));
-  assert.equal(eligible.length, 6);
-  assert.equal(eligible.includes("Konzum"), false);
+  const eligible = FLYER_FOLLOW_CHAINS.filter((c) => eight.includes(c));
+  assert.equal(eligible.length, 7);
+  assert.equal(eligible.includes("Konzum"), true);
+  assert.equal(eligible.includes("Tommy"), false);
 }
 
 // (a) uključi Kaufland pa isključi → unfollowChain(Kaufland)
@@ -246,6 +250,20 @@ assert.equal(isFlyerFollowChain("Konzum"), false);
     { op: "followChain", chain: "Studenac" },
   ]);
   assert.deepEqual(r.followed, ["Lidl", "Spar", "Studenac"]);
+}
+
+// Konzum: uključi Konzum
+{
+  const api = mockApis();
+  const on = await applyFlyerFollowDelta({
+    previousFollowed: [],
+    nextEligible: ["Konzum"],
+    followChain: api.followChain,
+    unfollowChain: api.unfollowChain,
+  });
+  printCalls("follow Konzum", api.calls);
+  assert.deepEqual(api.calls, [{ op: "followChain", chain: "Konzum" }]);
+  assert.deepEqual(on.followed, ["Konzum"]);
 }
 
 console.log("OK test-onboarding-flyer-toggle");

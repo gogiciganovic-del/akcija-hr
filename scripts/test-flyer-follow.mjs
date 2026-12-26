@@ -27,35 +27,37 @@ assert.deepEqual(FLYER_FOLLOW_CHAINS, [
   "Lidl",
   "Spar",
   "Studenac",
+  "Konzum",
 ]);
-assert.equal(FLYER_FOLLOW_MAX_CHAINS, 6);
+assert.equal(FLYER_FOLLOW_MAX_CHAINS, 7);
 assert.equal(isFlyerFollowChain("Kaufland"), true);
 assert.equal(isFlyerFollowChain("Lidl"), true);
 assert.equal(isFlyerFollowChain("Spar"), true);
 assert.equal(isFlyerFollowChain("Studenac"), true);
-assert.equal(isFlyerFollowChain("Konzum"), false);
+assert.equal(isFlyerFollowChain("Konzum"), true);
+assert.equal(isFlyerFollowChain("Tommy"), false);
 assert.equal(isFlyerFollowChain(""), false);
 
 // Nedopušteni lanac odbijen
-const bad = planFollowChain([], "Konzum");
+const bad = planFollowChain([], "Tommy");
 assert.equal(bad.ok, false);
 assert.equal(bad.reason, "not_allowed");
 
-// Lidl / Spar / Studenac dopušteni
-for (const c of ["Lidl", "Spar", "Studenac"]) {
+// Lidl / Spar / Studenac / Konzum dopušteni
+for (const c of ["Lidl", "Spar", "Studenac", "Konzum"]) {
   const r = planFollowChain([], c);
   assert.equal(r.ok, true, c);
   assert.deepEqual(r.chains, [c]);
 }
 
-// Max 6
+// Max 7
 let cur = [];
 for (const c of FLYER_FOLLOW_CHAINS) {
   const r = planFollowChain(cur, c);
   assert.equal(r.ok, true, c);
   cur = r.chains;
 }
-assert.equal(cur.length, 6);
+assert.equal(cur.length, 7);
 assert.equal(cur.length, FLYER_FOLLOW_MAX_CHAINS);
 
 // Već u listi: ok bez rasta
@@ -63,12 +65,12 @@ const again = planFollowChain(["Eurospin"], "Eurospin");
 assert.equal(again.ok, true);
 assert.deepEqual(again.chains, ["Eurospin"]);
 
-// Sedmi (nedopušten) uz punih 6 — not_allowed
-const over = planFollowChain(cur, "Konzum");
+// Osmi (nedopušten) uz punih 7 — not_allowed
+const over = planFollowChain(cur, "Tommy");
 assert.equal(over.ok, false);
 assert.equal(over.reason, "not_allowed");
 
-// 7 lanaca: normalize reže na 6; Konzum ispada
+// 8 lanaca: normalize reže na 7; Tommy ispada
 assert.deepEqual(
   normalizeFollowedChains([
     "Eurospin",
@@ -78,8 +80,9 @@ assert.deepEqual(
     "Spar",
     "Studenac",
     "Konzum",
+    "Tommy",
   ]),
-  ["Eurospin", "Kaufland", "Plodine", "Lidl", "Spar", "Studenac"]
+  ["Eurospin", "Kaufland", "Plodine", "Lidl", "Spar", "Studenac", "Konzum"]
 );
 
 // Unfollow
@@ -89,16 +92,17 @@ assert.deepEqual(gone.chains, ["Kaufland"]);
 
 assert.deepEqual(
   normalizeFollowedChains([
-    "Konzum",
+    "Tommy",
     "Eurospin",
     "Eurospin",
     "x",
     "Plodine",
     "Kaufland",
     "Lidl",
+    "Konzum",
     "extra",
   ]),
-  ["Eurospin", "Plodine", "Kaufland", "Lidl"]
+  ["Eurospin", "Plodine", "Kaufland", "Lidl", "Konzum"]
 );
 
 // --- granted bez pretplate → mora enable (ne gledaj samo permission) ---
@@ -154,6 +158,14 @@ assert.equal(
 assert.equal(
   shouldShowFlyerFollowButton({
     chain: "Konzum",
+    isSupported: true,
+    permission: "default",
+  }),
+  true
+);
+assert.equal(
+  shouldShowFlyerFollowButton({
+    chain: "Tommy",
     isSupported: true,
     permission: "default",
   }),

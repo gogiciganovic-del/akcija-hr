@@ -3,8 +3,8 @@
 Prag: novih >= max(MIN_NEW, ceil(PCT * today_n))
   I  new/today > MIN_RATIO (50%);
 prev prozor WINDOW_DAYS; prev prazan → ne pali; week dedup.
-Faza 1 kandidati (pon): Eurospin, Kaufland, Plodine — filtriranje lanaca
-je u calleru, ne ovdje.
+Konzum: CHAIN_OVERRIDES (min_new=200, bez PCT i bez MIN_RATIO).
+Filtriranje lanaca za push je u calleru, ne ovdje.
 """
 
 from __future__ import annotations
@@ -18,10 +18,24 @@ PCT = 0.30
 MIN_RATIO = 0.50  # new/today mora biti strogo > 50%
 WINDOW_DAYS = 8
 
+# Per-chain override. Ostali lanci: default MIN_NEW / PCT / MIN_RATIO.
+CHAIN_OVERRIDES = {"Konzum": {"min_new": 200, "ignore_ratio": True}}
 
-def threshold_for_today(today_n: int) -> int:
+
+def _chain_override(chain: str | None) -> dict | None:
+    key = str(chain or "").strip()
+    if not key:
+        return None
+    ov = CHAIN_OVERRIDES.get(key)
+    return ov if isinstance(ov, dict) else None
+
+
+def threshold_for_today(today_n: int, chain: str | None = None) -> int:
     if today_n < 0:
         raise ValueError("today_n must be >= 0")
+    ov = _chain_override(chain)
+    if ov is not None and "min_new" in ov:
+        return int(ov["min_new"])
     return max(MIN_NEW, math.ceil(PCT * today_n))
 
 
@@ -41,27 +55,33 @@ def should_fire(
     prev_n: int,
     new_n: int,
     week_already_fired: bool = False,
+    chain: str | None = None,
 ) -> tuple[bool, str]:
     """
     Vrati (fire, reason).
     prev_n == 0 → skip (prazan prozor / gap u scrapeu).
+    chain s CHAIN_OVERRIDES: min_new umjesto PCT praga; ignore_ratio preskače MIN_RATIO.
     """
     if prev_n <= 0:
         return False, "skip: prev_empty"
-    thr = threshold_for_today(today_n)
+    ov = _chain_override(chain)
+    tag = f" override={str(chain).strip()}" if ov is not None else ""
+    thr = threshold_for_today(today_n, chain)
     if new_n < thr:
-        return False, f"skip: below_threshold new={new_n} thr={thr}"
+        return False, f"skip: below_threshold new={new_n} thr={thr}{tag}"
     ratio = ratio_new(today_n, new_n)
-    if ratio <= MIN_RATIO:
+    ignore_ratio = bool(ov and ov.get("ignore_ratio"))
+    if not ignore_ratio and ratio <= MIN_RATIO:
         return False, (
             f"skip: below_ratio new={new_n} today={today_n} "
-            f"ratio={ratio:.3f} min={MIN_RATIO}"
+            f"ratio={ratio:.3f} min={MIN_RATIO}{tag}"
         )
     if week_already_fired:
-        return False, "skip: week_dedup"
+        return False, f"skip: week_dedup{tag}"
+    extra = " ignore_ratio=1" if ignore_ratio else ""
     return True, (
         f"ok: new={new_n} thr={thr} today={today_n} prev={prev_n} "
-        f"ratio={ratio:.3f}"
+        f"ratio={ratio:.3f}{tag}{extra}"
     )
 
 

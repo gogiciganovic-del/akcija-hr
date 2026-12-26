@@ -1,6 +1,6 @@
 /**
- * Čista logika praćenja letka (Eurospin / Kaufland / Plodine / Lidl / Spar / Studenac).
- * Max 6 lanaca — isto što i CHECK u bazi.
+ * Čista logika praćenja letka (Eurospin / Kaufland / Plodine / Lidl / Spar / Studenac / Konzum).
+ * Max 7 lanaca — isto što i CHECK u bazi.
  */
 
 export const FLYER_FOLLOW_CHAINS = Object.freeze([
@@ -10,10 +10,11 @@ export const FLYER_FOLLOW_CHAINS = Object.freeze([
   "Lidl",
   "Spar",
   "Studenac",
+  "Konzum",
 ]);
 
 /** Max praćenih lanaca po uređaju (isti limit kao CHECK / RPC). */
-export const FLYER_FOLLOW_MAX_CHAINS = 6;
+export const FLYER_FOLLOW_MAX_CHAINS = 7;
 
 const ALLOWED = new Set(FLYER_FOLLOW_CHAINS);
 

@@ -169,7 +169,11 @@ def evaluate_day(
             prev_ids |= day_map.get(d) or set()
         prev_n = len(prev_ids)
         new_n = count_new(today_ids, prev_ids) if today_n else 0
-        thr = threshold_for_today(today_n) if today_n else threshold_for_today(0)
+        thr = (
+            threshold_for_today(today_n, chain)
+            if today_n
+            else threshold_for_today(0, chain)
+        )
 
         # Week dedup: je li raniji dan u istom ISO tjednu već "hit"?
         week = iso_week_key(as_of)
@@ -188,6 +192,7 @@ def evaluate_day(
                 prev_n=len(e_prev),
                 new_n=e_new,
                 week_already_fired=False,
+                chain=chain,
             )
             if e_fire:
                 week_already = True
@@ -198,6 +203,7 @@ def evaluate_day(
             prev_n=prev_n,
             new_n=new_n,
             week_already_fired=week_already,
+            chain=chain,
         )
         results.append(
             {

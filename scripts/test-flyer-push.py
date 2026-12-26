@@ -161,16 +161,16 @@ args_tf_bad = parse_args(
         "1",
         "--send",
         "--test-fire",
-        "Konzum",
+        "Tommy",
         "--only-endpoint-hash",
         "deadbeefcafe",
     ]
 )
 try:
     validate_test_fire_args(args_tf_bad)
-    raise AssertionError("test-fire Konzum must fail")
+    raise AssertionError("test-fire Tommy must fail")
 except SystemExit as e:
-    assert_("nedopušten" in str(e) and "Konzum" in str(e), str(e))
+    assert_("nedopušten" in str(e) and "Tommy" in str(e), str(e))
 
 # validan
 args_tf_ok = parse_args(
@@ -187,7 +187,7 @@ args_tf_ok = parse_args(
 assert_(validate_test_fire_args(args_tf_ok) == "Eurospin", "ok chain")
 assert_(validate_test_fire_args(parse_args(["--limit", "1"])) is None, "no flag")
 
-for allowed in ("Lidl", "Spar", "Studenac"):
+for allowed in ("Lidl", "Spar", "Studenac", "Konzum"):
     args_tf_new = parse_args(
         [
             "--limit",
@@ -231,12 +231,12 @@ rows = [
 fires = firing_chains(rows)
 assert_(
     [r["chain"] for r in fires]
-    == ["Eurospin", "Lidl", "Spar", "Studenac", "Plodine"],
+    == ["Eurospin", "Lidl", "Spar", "Studenac", "Konzum", "Plodine"],
     fires,
 )
 assert_(
     ALLOWED_CHAINS
-    == ("Eurospin", "Kaufland", "Plodine", "Lidl", "Spar", "Studenac"),
+    == ("Eurospin", "Kaufland", "Plodine", "Lidl", "Spar", "Studenac", "Konzum"),
     ALLOWED_CHAINS,
 )
 
