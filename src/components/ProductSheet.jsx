@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { X, Heart, ListPlus, Check } from "lucide-react";
 import { usePriceHistory } from "../hooks/usePriceHistory";
+import {
+  computePriceVerdict,
+  priceVerdictColor,
+  priceVerdictText,
+} from "../lib/priceVerdict";
 import { PRICE_DISCLAIMER, productDateLabel } from "../lib/priceTrust";
 import { productDisplayName } from "../lib/productDisplayName";
 import { enqueueCartAdd } from "../lib/cartDraft";
@@ -72,6 +77,8 @@ export function ProductSheet({
   onAddedToList,
 }) {
   const { history, loading } = usePriceHistory(product?.barcode, product?.chain);
+  const priceVerdict = computePriceVerdict(product?.salePrice, history);
+  const priceVerdictLine = priceVerdictText(priceVerdict);
   const dateLabel = productDateLabel(product);
   const [listFeedback, setListFeedback] = useState(null); // 'ok' | string error
   const [adding, setAdding] = useState(false);
@@ -535,6 +542,17 @@ export function ProductSheet({
             </div>
           )}
 
+          {priceVerdictLine && (
+            <p
+              style={{
+                fontSize: 11,
+                marginBottom: 10,
+                color: priceVerdictColor(priceVerdict.kind),
+              }}
+            >
+              {priceVerdictLine}
+            </p>
+          )}
           <p style={{ fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.3)", letterSpacing: "0.12em", marginBottom: 12 }}>
             POVIJEST CIJENA
           </p>

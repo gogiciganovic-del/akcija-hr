@@ -4,6 +4,7 @@ import { CjenkoFace } from "../components/CjenkoFace";
 import { BarcodeScannerModal, ScanBarcodeButton } from "../components/BarcodeScannerModal";
 import { TrackPriceButton } from "../components/TrackPriceButton";
 import { useProducts } from "../hooks/useProducts";
+import { usePriceVerdicts } from "../hooks/usePriceVerdicts";
 import { supabase } from "../lib/supabase";
 import { adaptRegularPrice } from "../lib/adapters";
 import { lookupByBarcode } from "../lib/barcodeLookup";
@@ -22,10 +23,16 @@ import { matchProductType } from "../lib/productTypes";
 import { sortBySearchRelevance } from "../lib/searchRelevance";
 import { buildWatchwordIlikeQuery, matchesFoldedTerm } from "../lib/ilikeQuery";
 import {
+  track,
   trackPratiCijenu,
   trackSkenOtvoren,
   trackSkenUspjeh,
 } from "../lib/usageEvents";
+import {
+  computePriceVerdict,
+  priceVerdictColor,
+  priceVerdictText,
+} from "../lib/priceVerdict";
 import { SourceBadge } from "../components/SourceBadge";
 
 const HIGHLIGHT_GLOW_MS = 3000;
@@ -381,6 +388,8 @@ export function SearchPage({
   const [glowScanId, setGlowScanId] = useState(null);
   const scanRowRefs = useRef(new Map());
   const glowTimerRef = useRef(null);
+  const kupiIliCekajTrackedRef = useRef(null);
+  const { byChain: priceVerdictsByChain } = usePriceVerdicts(scanBarcode);
 
   const searchTerm = query.trim();
   const saleSearch = searchTerm.length >= 2 ? searchTerm : undefined;
@@ -392,6 +401,7 @@ export function SearchPage({
   });
 
   const runBarcodeLookup = useCallback(async (code) => {
+    kupiIliCekajTrackedRef.current = null;
     setScanLoading(true);
     setScanNotFound(false);
     setScanResults(null);
@@ -687,6 +697,19 @@ export function SearchPage({
   const trackProduct = !scanLoading
     ? trackProductFromScan(scanBarcode, scanOffIdentity, scanSorted, cheapestPrice)
     : null;
+
+  useEffect(() => {
+    if (scanLoading || !scanBarcode || scanSorted.length === 0) return;
+    const shown = scanSorted.some((p) => {
+      const chain = p.chain;
+      if (!chain) return false;
+      return computePriceVerdict(p.salePrice, priceVerdictsByChain[chain] || []) != null;
+    });
+    if (!shown) return;
+    if (kupiIliCekajTrackedRef.current === scanBarcode) return;
+    kupiIliCekajTrackedRef.current = scanBarcode;
+    track("kupi_ili_cekaj");
+  }, [scanLoading, scanBarcode, scanSorted, priceVerdictsByChain]);
   const trackingPrice = !!(trackProduct && isBarcodeFavorite?.(trackProduct.barcode));
   const handleTrackPrice = () => {
     if (!trackProduct) return;
@@ -1011,7 +1034,15 @@ export function SearchPage({
               {trackProduct && (
                 <TrackPriceButton tracking={trackingPrice} onClick={handleTrackPrice} />
               )}
-              {scanSorted.map((p) => (
+              {scanSorted.map((p) => {
+                const verdict = p.chain
+                  ? computePriceVerdict(
+                      p.salePrice,
+                      priceVerdictsByChain[p.chain] || []
+                    )
+                  : null;
+                const verdictText = priceVerdictText(verdict);
+                return (
                 <div
                   key={p.id}
                   ref={(el) => {
@@ -1036,8 +1067,22 @@ export function SearchPage({
                       p.salePrice === cheapestPrice
                     }
                   />
+                  {verdictText && (
+                    <p
+                      style={{
+                        fontSize: 11,
+                        marginTop: 4,
+                        marginBottom: 2,
+                        paddingLeft: 4,
+                        color: priceVerdictColor(verdict.kind),
+                      }}
+                    >
+                      {verdictText}
+                    </p>
+                  )}
                 </div>
-              ))}
+                );
+              })}
               {!scanLoading && scanSorted.length > 0 && (
                 <button
                   type="button"
