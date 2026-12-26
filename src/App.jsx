@@ -481,7 +481,7 @@ export default function App() {
     if (!sheetOpenRef.current) {
       sheetOpenRef.current = true;
       window.history.pushState(
-        { tab: activeTabRef.current, sheet: true },
+        { ...window.history.state, tab: activeTabRef.current, sheet: true },
         "",
         window.location.href
       );

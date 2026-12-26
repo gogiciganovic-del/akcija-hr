@@ -48,6 +48,13 @@ import {
   trackSkenOtvoren,
 } from "../lib/usageEvents";
 import { readHowItWorksOpen, writeHowItWorksOpen } from "../lib/howItWorksPref";
+import {
+  historyStateWithStore,
+  historyStateWithoutStore,
+  homeStoreDeepLinkPlan,
+  homeStoreHistoryAction,
+  readHomeStoreFromHistory,
+} from "../lib/homeStoreBack";
 import { SHOW_EXPIRING_CHIP } from "../lib/priceTrust";
 import {
   HOME_AKCIJE_SEO_LINKS,
@@ -402,7 +409,12 @@ export function HomePage({
   const holidayCardTrackedRef = useRef(false);
   const [activeCat, setActiveCat] = useState(null);
   const [specialFilter, setSpecialFilter] = useState(null);
-  const [selectedStore, setSelectedStore] = useState(null);
+  const storeIds = STORES.map((s) => s.id);
+  const [selectedStore, setSelectedStore] = useState(() =>
+    typeof window === "undefined"
+      ? null
+      : readHomeStoreFromHistory(window.history.state, storeIds)
+  );
   const [preferredStores, setPreferredStores] = useState(() =>
     readPreferredStores()
   );
@@ -427,6 +439,13 @@ export function HomePage({
     setActionsVisible(resetVisibleCount(HOME_ACTIONS_PAGE_SIZE));
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     window.scrollTo({ top: 0, behavior: "smooth" });
+    if (window.history.state?.store) {
+      window.history.replaceState(
+        historyStateWithoutStore(window.history.state),
+        "",
+        window.location.href
+      );
+    }
   }, [homeResetSignal]);
 
   useEffect(() => {
@@ -434,16 +453,54 @@ export function HomePage({
   }, [preferredStoresTick]);
 
   // Jednom pri učitavanju: ?trgovina=<lanac> otvara postojeći odabir trgovine.
+  // setTimeout: App pri montiranju radi replaceState({ tab }) i inače obriše store.
   useEffect(() => {
-    try {
-      const raw = new URLSearchParams(window.location.search).get("trgovina");
-      if (!raw) return;
-      const chain = String(raw).trim();
-      if (!STORES.some((s) => s.id === chain)) return;
-      setSelectedStore(chain);
-    } catch {
-      // ignore
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        const historyStore = readHomeStoreFromHistory(
+          window.history.state,
+          STORES.map((s) => s.id)
+        );
+        if (historyStore) {
+          setSelectedStore(historyStore);
+          return;
+        }
+        const raw = new URLSearchParams(window.location.search).get("trgovina");
+        const plan = homeStoreDeepLinkPlan({
+          queryStore: raw ? String(raw).trim() : null,
+          historyStore,
+          validIds: STORES.map((s) => s.id),
+        });
+        if (!plan.apply) return;
+        window.history.replaceState(
+          { ...historyStateWithoutStore(window.history.state), tab: "home" },
+          "",
+          window.location.href
+        );
+        window.history.pushState(
+          historyStateWithStore(window.history.state, plan.store),
+          "",
+          window.location.href
+        );
+        setSelectedStore(plan.store);
+      } catch {
+        // ignore
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setSelectedStore(
+        readHomeStoreFromHistory(
+          window.history.state,
+          STORES.map((s) => s.id)
+        )
+      );
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
   const storeMeta = STORES.find((s) => s.id === selectedStore);
@@ -487,13 +544,37 @@ export function HomePage({
   }, [loading, specialFilter, storeProducts]);
 
   const handleStoreSelect = useCallback((storeId) => {
-    setSelectedStore((prev) => (prev === storeId ? null : storeId));
+    const historyStore = window.history.state?.store ?? null;
+    const action = homeStoreHistoryAction({
+      clickedStore: storeId,
+      selectedStore,
+      historyStore,
+    });
+    if (action.type === "back") {
+      window.history.back();
+    } else if (action.type === "clear") {
+      setSelectedStore(null);
+    } else if (action.type === "push") {
+      window.history.pushState(
+        historyStateWithStore(window.history.state, storeId),
+        "",
+        window.location.href
+      );
+      setSelectedStore(storeId);
+    } else if (action.type === "replace") {
+      window.history.replaceState(
+        historyStateWithStore(window.history.state, storeId),
+        "",
+        window.location.href
+      );
+      setSelectedStore(storeId);
+    }
     setActiveCat(null);
     setSpecialFilter(null);
     setHotExpanded(false);
     setExpiringExpanded(false);
     setNovoExpanded(false);
-  }, []);
+  }, [selectedStore]);
 
   const handleCatSelect = useCallback((catId) => {
     setActiveCat(catId);

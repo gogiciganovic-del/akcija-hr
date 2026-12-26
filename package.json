@@ -29,6 +29,7 @@
     "test:onboarding-gate": "node scripts/test-onboarding-gate.mjs",
     "test:watchwords": "node scripts/test-watchwords.mjs",
     "test:home-render-cap": "node scripts/test-home-render-cap.mjs",
+    "test:home-store-back": "node scripts/test-home-store-back.mjs",
     "test:search-diacritics": "node scripts/test-search-diacritics.mjs",
     "test:track-regular-price": "node scripts/test-track-regular-price.mjs",
     "test:price-trust": "node scripts/test-price-trust.mjs",
