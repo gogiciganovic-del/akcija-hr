@@ -449,6 +449,23 @@ def fetch_chain_imports(client) -> dict[str, dict]:
     return out
 
 
+def chain_import_payload(
+    chain: str,
+    imported_at: str,
+    row_count: int,
+    *,
+    touch: bool,
+    previous_touched_at=None,
+) -> dict:
+    """Payload za regular_price_imports. Bez toucha prenosi prethodni touched_at."""
+    return {
+        "chain": chain,
+        "imported_at": imported_at,
+        "row_count": int(row_count),
+        "touched_at": imported_at if touch else previous_touched_at,
+    }
+
+
 def record_chain_import(
     client,
     chain: str,
@@ -456,16 +473,16 @@ def record_chain_import(
     row_count: int,
     *,
     touch: bool,
+    previous_touched_at=None,
 ) -> None:
-    payload = {
-        "chain": chain,
-        "imported_at": imported_at,
-        "row_count": int(row_count),
-    }
-    if touch:
-        payload["touched_at"] = imported_at
     client.table("regular_price_imports").upsert(
-        payload,
+        chain_import_payload(
+            chain,
+            imported_at,
+            row_count,
+            touch=touch,
+            previous_touched_at=previous_touched_at,
+        ),
         on_conflict="chain",
     ).execute()
 
@@ -654,7 +671,15 @@ def main() -> int:
         )
         sent_total += sent
         written_total += written
-        record_chain_import(client, label, imported_at, row_count, touch=touch)
+        prev_import = chain_imports.get(label) or {}
+        record_chain_import(
+            client,
+            label,
+            imported_at,
+            row_count,
+            touch=touch,
+            previous_touched_at=prev_import.get("touched_at"),
+        )
         if touch:
             touched_chains.append(label)
     print("Done.")
