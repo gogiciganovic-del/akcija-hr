@@ -10,6 +10,21 @@ const LOWEST_SWING = 1.05;
 const CHEAPER_RATIO = 0.97;
 const OUTLIER_LOW = 0.5;
 const OUTLIER_HIGH = 2;
+const SAME_PRICE_RATIO = 0.01;
+
+function latestHistoryRow(rows) {
+  let best = null;
+  let bestT = -Infinity;
+  for (const row of rows) {
+    const t = toTime(row?.detected_at);
+    if (t == null) continue;
+    if (t > bestT) {
+      bestT = t;
+      best = row;
+    }
+  }
+  return best;
+}
 
 function toPrice(v) {
   const n = Number(v);
@@ -93,7 +108,13 @@ export function computePriceVerdict(currentPrice, rows, now) {
   }
 
   if (!anyInWindow) {
-    return { kind: "ista", minPrice: null, minDate: null };
+    const last = latestHistoryRow(rows);
+    const lastNew = toPrice(last?.new_price);
+    if (lastNew == null) return null;
+    if (Math.abs(current - lastNew) <= current * SAME_PRICE_RATIO) {
+      return { kind: "ista", minPrice: null, minDate: null };
+    }
+    return null;
   }
   return null;
 }

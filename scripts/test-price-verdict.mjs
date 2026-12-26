@@ -42,6 +42,19 @@ function daysAgo(n) {
   assert.equal(v?.kind, "ista", `ista kind, got ${JSON.stringify(v)}`);
 }
 
+// ista samo ako current odgovara zadnjem new_price (najkasniji detected_at)
+{
+  const rows = [
+    { old_price: 2.49, new_price: 2.59, detected_at: daysAgo(120) },
+    { old_price: 2.69, new_price: 2.79, detected_at: daysAgo(100) },
+    { old_price: 2.59, new_price: 2.69, detected_at: daysAgo(110) },
+  ];
+  const same = computePriceVerdict(2.79, rows, NOW);
+  assert.equal(same?.kind, "ista", `ista when current matches last new_price, got ${JSON.stringify(same)}`);
+  const flyer = computePriceVerdict(1.99, rows, NOW);
+  assert.equal(flyer, null, `flyer price vs last history → null, got ${JSON.stringify(flyer)}`);
+}
+
 // točka izvan 0.5–2× se ignorira (0.40 uz current 2.00 ne smije dati bilo_jeftinije)
 {
   const rows = [
