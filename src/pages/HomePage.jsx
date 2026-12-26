@@ -37,6 +37,12 @@ import {
 import { shouldShowHolidayCard } from "../lib/holidayCard";
 import { getHolidayCarts } from "../lib/holidayCarts";
 import {
+  markNewYearCardDismissed,
+  readNewYearCardDismissed,
+  shouldShowNewYearCard,
+} from "../lib/newYearCard";
+import {
+  track,
   trackAkcijePrikaziJos,
   trackBfTrakaKlik,
   trackBfTrakaPrikazana,
@@ -407,6 +413,10 @@ export function HomePage({
   const scrollRef = useRef(null);
   const bfStripTrackedRef = useRef(false);
   const holidayCardTrackedRef = useRef(false);
+  const newYearCardTrackedRef = useRef(false);
+  const [newYearDismissed, setNewYearDismissed] = useState(() =>
+    typeof window === "undefined" ? false : readNewYearCardDismissed()
+  );
   const [activeCat, setActiveCat] = useState(null);
   const [specialFilter, setSpecialFilter] = useState(null);
   const storeIds = STORES.map((s) => s.id);
@@ -660,12 +670,26 @@ export function HomePage({
       isDev: import.meta.env.DEV,
       search: typeof window !== "undefined" ? window.location.search : "",
     });
+  const showNewYearCard =
+    !showHolidayCard &&
+    !isNovoMode &&
+    !isExpiringMode &&
+    shouldShowNewYearCard(new Date(), {
+      isDev: import.meta.env.DEV,
+      search: typeof window !== "undefined" ? window.location.search : "",
+      dismissed: newYearDismissed,
+    });
   // Nakon deklaracije showHolidayCard (inače TDZ pad pri renderu).
   useEffect(() => {
     if (!showHolidayCard || holidayCardTrackedRef.current) return;
     holidayCardTrackedRef.current = true;
     trackBozicnaKarticaPrikazana();
   }, [showHolidayCard]);
+  useEffect(() => {
+    if (!showNewYearCard || newYearCardTrackedRef.current) return;
+    newYearCardTrackedRef.current = true;
+    track("novogodisnja_prikazana");
+  }, [showNewYearCard]);
 
   const hotProducts = rankHotDeals(products);
   const expiringTodayProducts = products.filter((p) => isExpiringTodayProduct(p));
@@ -862,6 +886,92 @@ export function HomePage({
               {holidayList.items.length} proizvoda — usporedi cijene u trgovinama jednim dodirom
             </p>
           </button>
+        </section>
+      )}
+
+      {/* Božićno-novogodišnja čestitka — 26.12.–2.1., zatvoriva, nije link. */}
+      {showNewYearCard && (
+        <section className="px-4 mb-2.5" data-testid="home-new-year-card">
+          <div
+            className="relative rounded-2xl px-4 py-3.5"
+            style={{
+              background:
+                "linear-gradient(135deg, rgba(239,159,39,0.12), rgba(0,255,136,0.08))",
+              border: "1px solid rgba(239,159,39,0.3)",
+            }}
+          >
+            <button
+              type="button"
+              aria-label="Zatvori čestitku"
+              onClick={() => {
+                track("novogodisnja_zatvorena");
+                markNewYearCardDismissed();
+                setNewYearDismissed(true);
+              }}
+              className="absolute top-2 right-2 flex items-center justify-center"
+              style={{
+                width: 28,
+                height: 28,
+                color: "rgba(255,255,255,0.45)",
+                fontSize: 18,
+                lineHeight: 1,
+                background: "transparent",
+                border: "none",
+              }}
+            >
+              ×
+            </button>
+            <div className="flex items-center gap-3 pr-6">
+              <div
+                className="relative flex-shrink-0"
+                style={{ width: 58, height: 54 }}
+                aria-hidden
+              >
+                <svg
+                  viewBox="0 0 58 54"
+                  width="58"
+                  height="54"
+                  style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+                >
+                  <polygon points="6,10 8,14 4,14" fill="#EF9F27" />
+                  <polygon points="50,8 52.2,12.4 47.8,12.4" fill="#00ff88" />
+                  <polygon points="52,36 53.6,39.2 50.4,39.2" fill="#FFFFFF" />
+                  <circle cx="10" cy="40" r="1.6" fill="#00ff88" />
+                  <circle cx="48" cy="22" r="1.4" fill="#EF9F27" />
+                  <rect x="3" y="24" width="3.2" height="3.2" rx="0.6" fill="#FFFFFF" transform="rotate(18 4.6 25.6)" />
+                  <rect x="51" y="46" width="2.8" height="2.8" rx="0.5" fill="#EF9F27" transform="rotate(-22 52.4 47.4)" />
+                </svg>
+                <div className="relative" style={{ width: 44, height: 44, left: 7, top: 8 }}>
+                  <CjenkoFace size={44} />
+                  <svg
+                    viewBox="0 0 52 30"
+                    width="50"
+                    height="29"
+                    style={{
+                      position: "absolute",
+                      left: -2,
+                      top: -12,
+                      transform: "rotate(14deg)",
+                      transformOrigin: "40% 80%",
+                      pointerEvents: "none",
+                    }}
+                  >
+                    <path d="M8 22 L24 3 L40 20 Z" fill="#E53935" />
+                    <ellipse cx="24" cy="22.5" rx="18" ry="4.2" fill="#FFFFFF" />
+                    <circle cx="43" cy="8" r="4.2" fill="#FFFFFF" />
+                  </svg>
+                </div>
+              </div>
+              <div>
+                <p className="font-black text-white" style={{ fontSize: 15, letterSpacing: "-0.02em" }}>
+                  Sretan Božić i sretna Nova 2027.!
+                </p>
+                <p style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, marginTop: 3 }}>
+                  Hvala što štediš s Cjenkom 🎆
+                </p>
+              </div>
+            </div>
+          </div>
         </section>
       )}
 
