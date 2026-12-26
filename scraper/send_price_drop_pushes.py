@@ -638,6 +638,33 @@ def hard_dedup_exists(client, subscription_id: str, price_history_id: str) -> bo
     return bool(resp.data)
 
 
+DEVICE_PUSH_WINDOW = timedelta(hours=24)
+
+
+def blocked_by_device_daily_cap(
+    last_sent_at: datetime | None, now: datetime
+) -> bool:
+    """True ako je uređaj već dobio price-drop push u zadnja 24 h."""
+    if last_sent_at is None:
+        return False
+    return (now - last_sent_at) < DEVICE_PUSH_WINDOW
+
+
+def fetch_last_device_sent_at(client, subscription_id: str) -> datetime | None:
+    resp = (
+        client.table("push_drop_notifications")
+        .select("sent_at")
+        .eq("subscription_id", subscription_id)
+        .order("sent_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    rows = resp.data or []
+    if not rows:
+        return None
+    return parse_sent_at(rows[0].get("sent_at"))
+
+
 def fetch_last_sent_for_pair(
     client, subscription_id: str, barcode: str, chain: str
 ) -> dict | None:
@@ -682,6 +709,10 @@ def evaluate_send_decision(
 
     if hard_dedup_exists(client, subscription_id, price_history_id):
         return False, "skip: hard dedup (already sent for this price_history row)"
+
+    last_device = fetch_last_device_sent_at(client, subscription_id)
+    if blocked_by_device_daily_cap(last_device, now):
+        return False, "skip: device 24h cap"
 
     last = fetch_last_sent_for_pair(client, subscription_id, barcode, chain)
     if not last:

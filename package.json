@@ -33,6 +33,8 @@
     "test:track-regular-price": "node scripts/test-track-regular-price.mjs",
     "test:price-trust": "node scripts/test-price-trust.mjs",
     "test:price-verdict": "node scripts/test-price-verdict.mjs",
+    "test:regular-price-import": "py -3 scripts/test-regular-price-import.py",
+    "test:price-drop-daily-cap": "py -3 scripts/test-price-drop-daily-cap.py",
     "test:soft-push-prompt": "node scripts/test-soft-push-prompt.mjs",
     "test:push-kartica": "node scripts/test-push-kartica.mjs",
     "test:home-akcije-links": "node scripts/test-home-akcije-links.mjs",

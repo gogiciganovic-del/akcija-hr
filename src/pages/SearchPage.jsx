@@ -13,6 +13,7 @@ import { loadScanHistory, pushScanHistory, clearScanHistory } from "../lib/scanH
 import { chainFromStoreName } from "../lib/constants";
 import { productPlaceholderDataUri } from "../lib/productImage";
 import { PRICE_DISCLAIMER, productDateLabel } from "../lib/priceTrust";
+import { chainImportDate, loadChainImportDates } from "../lib/chainImportDates";
 import { productDisplayName } from "../lib/productDisplayName";
 import {
   parseQuantityFromName,
@@ -216,7 +217,15 @@ function trackProductFromScan(code, offIdentity, prices, cheapestPrice) {
   };
 }
 
-function ProductResultCard({ p, highlightQuery, onSelect, onAddToCart, showMeta, isCheapest }) {
+function ProductResultCard({
+  p,
+  highlightQuery,
+  onSelect,
+  onAddToCart,
+  showMeta,
+  isCheapest,
+  chainImportedAt,
+}) {
   const isRegular = p.priceSource === "regular";
   const storeLabel = p.chain ?? chainFromStoreName(p.store);
   const displayName = productDisplayName(p.name);
@@ -226,7 +235,7 @@ function ProductResultCard({ p, highlightQuery, onSelect, onAddToCart, showMeta,
   const showStrike =
     !isRegular && Number.isFinite(p.originalPrice) && p.originalPrice > p.salePrice;
   const showDiscount = !isRegular && (p.discount ?? 0) > 0;
-  const dateLabel = showMeta ? productDateLabel(p) : null;
+  const dateLabel = showMeta ? productDateLabel(p, chainImportedAt) : null;
   const perUnit = unitPriceLabel(p);
 
   return (
@@ -364,6 +373,17 @@ export function SearchPage({
   isBarcodeFavorite,
   onGoFav,
 }) {
+  const [chainImportDates, setChainImportDates] = useState({});
+  useEffect(() => {
+    let cancelled = false;
+    loadChainImportDates().then((dates) => {
+      if (!cancelled) setChainImportDates(dates || {});
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const [query, setQuery] = useState("");
   const [sortMode, setSort] = useState("relevance");
   const [sourceFilter, setSourceFilter] = useState("Sve");
@@ -1066,6 +1086,7 @@ export function SearchPage({
                       Number.isFinite(p.salePrice) &&
                       p.salePrice === cheapestPrice
                     }
+                    chainImportedAt={chainImportDate(chainImportDates, p.chain)}
                   />
                   {verdictText && (
                     <p
@@ -1245,6 +1266,7 @@ export function SearchPage({
                   onSelect={handleSelectSearchResult}
                   onAddToCart={handleAddToCart}
                   showMeta
+                  chainImportedAt={chainImportDate(chainImportDates, p.chain)}
                 />
               ))}
             </div>

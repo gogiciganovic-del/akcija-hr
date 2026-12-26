@@ -3,7 +3,11 @@ name: Regular prices crawl
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 5 * * 1'
+    - cron: '17 5 * * *'
+
+concurrency:
+  group: prices-crawl
+  cancel-in-progress: false
 
 env:
   # Soft warning only (import emits price_changes_high). Tune after a few runs.
