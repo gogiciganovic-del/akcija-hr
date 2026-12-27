@@ -11,19 +11,30 @@ import { fileURLToPath } from "node:url";
 import {
   dateRangeLabel,
   seoAppLink,
+  storeNameMatchesQuery,
   umamiScriptHtml,
 } from "./generate-seo-pages.mjs";
+import { STORES as APP_STORES } from "../src/lib/constants.js";
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dir, "..");
 
 const STORES = [
-  { slug: "lidl", label: "Lidl" },
-  { slug: "kaufland", label: "Kaufland" },
-  { slug: "konzum", label: "Konzum" },
+  { slug: "lidl", label: "Lidl", appId: "Lidl" },
+  { slug: "kaufland", label: "Kaufland", appId: "Kaufland" },
+  { slug: "konzum", label: "Konzum", appId: "Konzum" },
+  { slug: "plodine", label: "Plodine", appId: "Plodine" },
+  { slug: "spar", label: "Spar", appId: "Spar" },
+  { slug: "tommy", label: "Tommy", appId: "Tommy" },
+  { slug: "interspar", label: "Interspar", appId: "Interspar" },
+  { slug: "eurospin", label: "Eurospin", appId: "Eurospin" },
+  { slug: "studenac", label: "Studenac", appId: "Studenac" },
+  { slug: "dm", label: "dm", appId: "Dm" },
+  { slug: "mueller", label: "Müller", appId: "Mueller" },
+  { slug: "bipa", label: "Bipa", appId: "Bipa" },
 ];
 
-function checkPage(slug, label) {
+function checkPage(slug, label, appId) {
   const file = resolve(root, "public", "akcije", slug, "index.html");
   assert.ok(existsSync(file), `nedostaje ${file}`);
   const html = readFileSync(file, "utf8");
@@ -67,13 +78,25 @@ function checkPage(slug, label) {
   assert.equal(firstOffer?.priceCurrency, "EUR", `${slug}: EUR`);
 
   // href ide kroz escapeHtml → & postaje &amp;
-  const expectedCtaEscaped = seoAppLink(label).replace(/&/g, "&amp;");
+  const expectedCtaEscaped = seoAppLink(appId).replace(/&/g, "&amp;");
   assert.ok(
     html.includes(`href="${expectedCtaEscaped}"`),
     `${slug}: CTA href ${expectedCtaEscaped}`
   );
   assert.match(html, /utm_source=seo/, `${slug}: utm_source`);
   assert.match(html, /utm_medium=store_page/, `${slug}: utm_medium`);
+  assert.match(
+    html,
+    /Akcije u drugim trgovinama:/,
+    `${slug}: footer međusobni linkovi`
+  );
+  for (const other of STORES) {
+    if (other.slug === slug) continue;
+    assert.ok(
+      html.includes(`href="https://www.cjenko.app/akcije/${other.slug}"`),
+      `${slug}: footer bez /akcije/${other.slug}`
+    );
+  }
 
   console.log(
     `ok ${slug}: title+h1+canonical, ${items.length} <li>, JSON-LD ${parsed.itemListElement.length} items, CTA utm`
@@ -156,7 +179,25 @@ function deal(valid_from, valid_until) {
   console.log("ok dateRangeLabel (b): <30% pokrivenost → naslov bez datuma");
 }
 
-for (const s of STORES) checkPage(s.slug, s.label);
+const queries = ["Lidl", "Kaufland", "Konzum", "Plodine", "Spar", "Tommy", "Interspar", "Eurospin", "Studenac", "Dm", "Mueller", "Bipa"];
+assert.equal(storeNameMatchesQuery("Spar Ilica", "Spar", queries), true);
+assert.equal(storeNameMatchesQuery("Interspar Arena", "Spar", queries), false);
+assert.equal(storeNameMatchesQuery("Interspar Arena", "Interspar", queries), true);
+console.log("ok Spar% ne hvata Interspar");
+
+const dmId = APP_STORES.find((s) => s.id === "Dm")?.id;
+const muellerId = APP_STORES.find((s) => s.id === "Mueller")?.id;
+assert.equal(dmId, "Dm");
+assert.equal(muellerId, "Mueller");
+assert.match(seoAppLink(dmId), /[?&]trgovina=Dm(?:&|$)/, "seoAppLink dm → appId Dm");
+assert.match(
+  seoAppLink(muellerId),
+  /[?&]trgovina=Mueller(?:&|$)/,
+  "seoAppLink mueller → appId Mueller"
+);
+console.log("ok seoAppLink dm/mueller koristi appId iz constants");
+
+for (const s of STORES) checkPage(s.slug, s.label, s.appId);
 
 const sitemap = readFileSync(resolve(root, "public", "sitemap.xml"), "utf8");
 for (const s of STORES) {
@@ -166,5 +207,5 @@ for (const s of STORES) {
     `sitemap bez /akcije/${s.slug}`
   );
 }
-console.log("ok sitemap.xml sadrži 3 SEO URL-a");
+console.log("ok sitemap.xml sadrži 12 SEO URL-ova");
 console.log("test-seo-store-pages: PASS");

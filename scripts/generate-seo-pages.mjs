@@ -21,9 +21,18 @@ const LIMIT = 150;
 const MIN_ROWS = 10;
 
 const STORES = [
-  { slug: "lidl", label: "Lidl" },
-  { slug: "kaufland", label: "Kaufland" },
-  { slug: "konzum", label: "Konzum" },
+  { slug: "lidl", label: "Lidl", query: "Lidl", appId: "Lidl" },
+  { slug: "kaufland", label: "Kaufland", query: "Kaufland", appId: "Kaufland" },
+  { slug: "konzum", label: "Konzum", query: "Konzum", appId: "Konzum" },
+  { slug: "plodine", label: "Plodine", query: "Plodine", appId: "Plodine" },
+  { slug: "spar", label: "Spar", query: "Spar", appId: "Spar" },
+  { slug: "tommy", label: "Tommy", query: "Tommy", appId: "Tommy" },
+  { slug: "interspar", label: "Interspar", query: "Interspar", appId: "Interspar" },
+  { slug: "eurospin", label: "Eurospin", query: "Eurospin", appId: "Eurospin" },
+  { slug: "studenac", label: "Studenac", query: "Studenac", appId: "Studenac" },
+  { slug: "dm", label: "dm", query: "Dm", appId: "Dm" },
+  { slug: "mueller", label: "Müller", query: "Mueller", appId: "Mueller" },
+  { slug: "bipa", label: "Bipa", query: "Bipa", appId: "Bipa" },
 ];
 
 const SELECT =
@@ -76,13 +85,28 @@ export function umamiScriptHtml(env = process.env) {
 }
 
 /** Deep link u app s UTM (app čuva search u pageviewu; nepoznati parami se ignoriraju). */
-export function seoAppLink(label) {
+export function seoAppLink(appId) {
   const q = new URLSearchParams({
-    trgovina: String(label || ""),
+    trgovina: String(appId || ""),
     utm_source: "seo",
     utm_medium: "store_page",
   });
   return `${SITE}/?${q.toString()}`;
+}
+
+/**
+ * store_name pripada lancu ako počinje queryjem, a ne duljim queryjem drugog lanca
+ * (Spar% ne smije uzeti Interspar).
+ */
+export function storeNameMatchesQuery(storeName, query, allQueries = []) {
+  const name = String(storeName || "").trim().toLowerCase();
+  const q = String(query || "").trim().toLowerCase();
+  if (!name || !q || !name.startsWith(q)) return false;
+  for (const other of allQueries) {
+    const oq = String(other || "").trim().toLowerCase();
+    if (oq.length > q.length && name.startsWith(oq)) return false;
+  }
+  return true;
 }
 
 function parseDate(raw) {
@@ -231,9 +255,19 @@ function renderDealRow(r) {
 </li>`;
 }
 
-function renderPage({ slug, label, rows }) {
+function otherStoreLinksHtml(slug) {
+  return STORES.filter((s) => s.slug !== slug)
+    .map(
+      (s) =>
+        `<a href="${SITE}/akcije/${s.slug}">${escapeHtml(s.label)} akcije</a>`
+    )
+    .join(" · ");
+}
+
+function renderPage({ slug, label, appId, rows }) {
   const canonical = `${SITE}/akcije/${slug}`;
-  const appLink = seoAppLink(label);
+  const appLink = seoAppLink(appId);
+  const otherLinks = otherStoreLinksHtml(slug);
   const range = dateRangeLabel(rows);
   const title = range.ok
     ? `${label} akcije od ${range.fromStr} do ${range.untilStr} – Cjenko`
@@ -325,6 +359,7 @@ ${list}
     </ul>
     <footer>
       <p>Izvor: <a href="${SITE}/">cjenko.app</a> · <a href="${escapeHtml(appLink)}">Otvori ${escapeHtml(label)} u appu</a></p>
+      <p>Akcije u drugim trgovinama: ${otherLinks}</p>
     </footer>
   </main>
 </body>
@@ -332,16 +367,20 @@ ${list}
 `;
 }
 
-async function fetchStoreDeals(sb, label) {
+async function fetchStoreDeals(sb, store) {
   const { data, error } = await sb
     .from("active_deals")
     .select(SELECT)
-    .ilike("store_name", `${label}%`)
+    .ilike("store_name", `${store.query}%`)
     .order("discount_pct", { ascending: false })
     .limit(LIMIT);
 
   if (error) throw error;
-  return Array.isArray(data) ? data : [];
+  const rows = Array.isArray(data) ? data : [];
+  const queries = STORES.map((s) => s.query);
+  return rows.filter((r) =>
+    storeNameMatchesQuery(r.store_name, store.query, queries)
+  );
 }
 
 async function main() {
@@ -361,7 +400,7 @@ async function main() {
 
   for (const store of STORES) {
     try {
-      const rows = await fetchStoreDeals(sb, store.label);
+      const rows = await fetchStoreDeals(sb, store);
       if (rows.length < MIN_ROWS) {
         console.warn(
           `[seo-pages] Skip ${store.slug}: ${rows.length} redaka (<${MIN_ROWS}), ostavljam staru verziju`

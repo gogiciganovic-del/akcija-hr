@@ -15,13 +15,26 @@ import {
 const __dir = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dir, "..");
 
-const expectedHrefs = ["/akcije/lidl", "/akcije/kaufland", "/akcije/konzum"];
+const expectedHrefs = [
+  "/akcije/lidl",
+  "/akcije/kaufland",
+  "/akcije/konzum",
+  "/akcije/plodine",
+  "/akcije/spar",
+  "/akcije/tommy",
+  "/akcije/interspar",
+  "/akcije/eurospin",
+  "/akcije/studenac",
+  "/akcije/dm",
+  "/akcije/mueller",
+  "/akcije/bipa",
+];
 assert.deepEqual(
   HOME_AKCIJE_SEO_LINKS.map((l) => l.href),
   expectedHrefs
 );
 
-// --- index.html: 3 href izvan #root ---
+// --- index.html: 12 href izvan #root ---
 const indexHtml = readFileSync(resolve(root, "index.html"), "utf8");
 const rootClose = indexHtml.indexOf("</div>");
 const rootOpen = indexHtml.indexOf('<div id="root"');

@@ -6,6 +6,15 @@ export const HOME_AKCIJE_SEO_LINKS = Object.freeze([
   { href: "/akcije/lidl", label: "Lidl akcije" },
   { href: "/akcije/kaufland", label: "Kaufland akcije" },
   { href: "/akcije/konzum", label: "Konzum akcije" },
+  { href: "/akcije/plodine", label: "Plodine akcije" },
+  { href: "/akcije/spar", label: "Spar akcije" },
+  { href: "/akcije/tommy", label: "Tommy akcije" },
+  { href: "/akcije/interspar", label: "Interspar akcije" },
+  { href: "/akcije/eurospin", label: "Eurospin akcije" },
+  { href: "/akcije/studenac", label: "Studenac akcije" },
+  { href: "/akcije/dm", label: "dm akcije" },
+  { href: "/akcije/mueller", label: "Müller akcije" },
+  { href: "/akcije/bipa", label: "Bipa akcije" },
 ]);
 
 /**
