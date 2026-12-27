@@ -21,6 +21,9 @@ export const CART_DRAFT_KEY = "cjenko_cart_draft_v1";
 /** Kašnjenje prije prikaza sheeta (ms). */
 export const ONBOARDING_DELAY_MS = 3000;
 
+/** Vlasnik: onboarding se više ne prikazuje. Ostala logika (done, preferirane trgovine) ostaje. */
+export const ONBOARDING_ENABLED = false;
+
 const BOT_UA_RE = /bot|crawl|spider|googlebot|lighthouse/i;
 
 function resolveStorage(storage) {
@@ -131,6 +134,7 @@ function searchHasBlockedParam(search) {
  * @returns {boolean}
  */
 export function shouldShowOnboarding(opts = {}) {
+  if (!ONBOARDING_ENABLED) return false;
   try {
     const ua =
       opts.userAgent ??

@@ -4,6 +4,7 @@
  */
 import {
   ONBOARDING_DONE_KEY,
+  ONBOARDING_ENABLED,
   FAVORITES_KEY,
   PUSH_ENDPOINT_KEY,
   FOLLOWED_CHAINS_KEY,
@@ -53,13 +54,14 @@ const humanUa = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0
 const emptySearch = "";
 
 assert(ONBOARDING_DONE_KEY === "cjenko_onboarding_done", "ključ done");
+assert(ONBOARDING_ENABLED === false, "ONBOARDING_ENABLED isključen");
 
-// Novi korisnik — prazan storage
+// Novi korisnik — prazan storage; onboarding isključen
 {
   const s = memoryStorage();
   assert(
-    shouldShowOnboarding({ storage: s, userAgent: humanUa, search: emptySearch }) === true,
-    "novi korisnik → true"
+    shouldShowOnboarding({ storage: s, userAgent: humanUa, search: emptySearch }) === false,
+    "novi korisnik → false (onboarding isključen)"
   );
 }
 
@@ -99,8 +101,8 @@ assert(ONBOARDING_DONE_KEY === "cjenko_onboarding_done", "ključ done");
 {
   const s = memoryStorage({ [FAVORITES_KEY]: "[]" });
   assert(
-    shouldShowOnboarding({ storage: s, userAgent: humanUa, search: emptySearch }) === true,
-    "prazni favoriti → true"
+    shouldShowOnboarding({ storage: s, userAgent: humanUa, search: emptySearch }) === false,
+    "prazni favoriti → false (onboarding isključen)"
   );
 }
 
@@ -128,8 +130,8 @@ assert(ONBOARDING_DONE_KEY === "cjenko_onboarding_done", "ključ done");
 {
   const s = memoryStorage({ [FOLLOWED_CHAINS_KEY]: "[]" });
   assert(
-    shouldShowOnboarding({ storage: s, userAgent: humanUa, search: emptySearch }) === true,
-    "prazni followed → true"
+    shouldShowOnboarding({ storage: s, userAgent: humanUa, search: emptySearch }) === false,
+    "prazni followed → false (onboarding isključen)"
   );
 }
 
@@ -158,8 +160,8 @@ assert(ONBOARDING_DONE_KEY === "cjenko_onboarding_done", "ključ done");
     }),
   });
   assert(
-    shouldShowOnboarding({ storage: s, userAgent: humanUa, search: emptySearch }) === true,
-    "prazan cart draft → true"
+    shouldShowOnboarding({ storage: s, userAgent: humanUa, search: emptySearch }) === false,
+    "prazan cart draft → false (onboarding isključen)"
   );
 }
 
