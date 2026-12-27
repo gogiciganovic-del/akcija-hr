@@ -9,6 +9,7 @@ Korištenje: py scraper.py --store lidl --pages 2
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import time
 from dataclasses import dataclass
@@ -91,10 +92,27 @@ def get_with_retry(client: httpx.Client, url: str) -> httpx.Response:
     raise RuntimeError(f"Prekoracen broj pokusaja za {url}")
 
 
-def _listing_url(store_slug: str, page: int, use_vendor: bool) -> str:
-    if use_vendor:
-        return f"{BASE_URL}/?vendor={store_slug}&page={page}"
+def _listing_url(store_slug: str, page: int) -> str:
     return f"{BASE_URL}/trgovina/{store_slug}?page={page}"
+
+
+_FOREIGN_STORE_RE = re.compile(r"akcija u trgovini\s+(.+)$", re.IGNORECASE)
+
+
+def deal_name_matches_chain(name: str, chain: str) -> bool:
+    """
+    Naziv s „Akcija u trgovini <X>“ ostaje samo ako X počinje imenom lanca.
+    Bez te fraze akcija ostaje. Spar ne smije primiti Interspar.
+    """
+    raw = str(name or "")
+    m = _FOREIGN_STORE_RE.search(raw)
+    if not m:
+        return True
+    other = str(m.group(1) or "").strip().lower()
+    prefix = str(chain or "").strip().lower()
+    if not other or not prefix:
+        return False
+    return other.startswith(prefix)
 
 
 def _handle_listing_404(*, pages_fetched: int, context: str) -> tuple[bool, bool]:
@@ -124,14 +142,14 @@ def fetch_store(client, store_slug, max_pages) -> StoreFetchResult:
     chain = CHAIN_NAMES[store_slug]
     all_deals: list[ScrapedDeal] = []
     seen: set[str] = set()
-    use_vendor = False
     fetch_ok = True
     pages_fetched = 0
     last_page_cards = 0
     stopped_naturally = False
+    foreign_dropped = 0
 
     for page in range(1, max_pages + 1):
-        url = _listing_url(store_slug, page, use_vendor)
+        url = _listing_url(store_slug, page)
         print(f"  -> Ucitavam {url}")
         try:
             resp = get_with_retry(client, url)
@@ -150,24 +168,20 @@ def fetch_store(client, store_slug, max_pages) -> StoreFetchResult:
         batch = parse_listing_page(resp.text, chain, skipped_ids=skipped)
         page_card_ids = {d.external_id for d in batch} | skipped
 
-        if page == 1 and len(page_card_ids) == 0 and not use_vendor:
-            use_vendor = True
-            url = _listing_url(store_slug, page, use_vendor)
-            print(f"  -> Nema akcija na /trgovina/, pokusavam {url}")
-            try:
-                resp = get_with_retry(client, url)
-            except Exception as e:
-                print(f"  X Greska (vendor): {e}")
-                fetch_ok = False
-                break
-            if resp.status_code == 404:
-                fetch_ok, stopped_naturally = _handle_listing_404(
-                    pages_fetched=pages_fetched, context=" (vendor)"
-                )
-                break
-            skipped = set()
-            batch = parse_listing_page(resp.text, chain, skipped_ids=skipped)
-            page_card_ids = {d.external_id for d in batch} | skipped
+        if page == 1 and len(page_card_ids) == 0:
+            print("  -> nema akcija na NajCijeni")
+            pages_fetched = page
+            last_page_cards = 0
+            stopped_naturally = True
+            break
+
+        kept: list[ScrapedDeal] = []
+        for deal in batch:
+            if deal_name_matches_chain(deal.name, chain):
+                kept.append(deal)
+            elif deal.external_id not in seen:
+                foreign_dropped += 1
+        batch = kept
 
         pages_fetched = page
         last_page_cards = len(page_card_ids)
@@ -187,6 +201,8 @@ def fetch_store(client, store_slug, max_pages) -> StoreFetchResult:
             stopped_naturally = True
             break
         time.sleep(0.8)
+
+    print(f"  foreign_dropped={foreign_dropped}")
 
     complete = listing_complete(
         fetch_ok=fetch_ok,
