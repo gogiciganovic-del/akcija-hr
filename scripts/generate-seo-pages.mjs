@@ -30,7 +30,6 @@ const STORES = [
   { slug: "interspar", label: "Interspar", query: "Interspar", appId: "Interspar" },
   { slug: "eurospin", label: "Eurospin", query: "Eurospin", appId: "Eurospin" },
   { slug: "studenac", label: "Studenac", query: "Studenac", appId: "Studenac" },
-  { slug: "dm", label: "dm", query: "Dm", appId: "Dm" },
   { slug: "mueller", label: "Müller", query: "Mueller", appId: "Mueller" },
   { slug: "bipa", label: "Bipa", query: "Bipa", appId: "Bipa" },
 ];
@@ -107,6 +106,20 @@ export function storeNameMatchesQuery(storeName, query, allQueries = []) {
     if (oq.length > q.length && name.startsWith(oq)) return false;
   }
   return true;
+}
+
+/**
+ * Naziv s „Akcija u trgovini <X>“ ostaje samo ako X počinje queryjem lanca.
+ * Bez te fraze red ostaje.
+ */
+export function dealNameMatchesStoreQuery(name, query) {
+  const raw = String(name || "");
+  const m = raw.match(/akcija u trgovini\s+(.+)$/i);
+  if (!m) return true;
+  const other = String(m[1] || "").trim().toLowerCase();
+  const q = String(query || "").trim().toLowerCase();
+  if (!other || !q) return false;
+  return other.startsWith(q);
 }
 
 function parseDate(raw) {
@@ -378,8 +391,10 @@ async function fetchStoreDeals(sb, store) {
   if (error) throw error;
   const rows = Array.isArray(data) ? data : [];
   const queries = STORES.map((s) => s.query);
-  return rows.filter((r) =>
-    storeNameMatchesQuery(r.store_name, store.query, queries)
+  return rows.filter(
+    (r) =>
+      storeNameMatchesQuery(r.store_name, store.query, queries) &&
+      dealNameMatchesStoreQuery(r.name, store.query)
   );
 }
 

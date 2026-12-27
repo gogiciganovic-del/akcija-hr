@@ -25,7 +25,6 @@ const expectedHrefs = [
   "/akcije/interspar",
   "/akcije/eurospin",
   "/akcije/studenac",
-  "/akcije/dm",
   "/akcije/mueller",
   "/akcije/bipa",
 ];
@@ -34,7 +33,7 @@ assert.deepEqual(
   expectedHrefs
 );
 
-// --- index.html: 12 href izvan #root ---
+// --- index.html: 11 href izvan #root ---
 const indexHtml = readFileSync(resolve(root, "index.html"), "utf8");
 const rootClose = indexHtml.indexOf("</div>");
 const rootOpen = indexHtml.indexOf('<div id="root"');
@@ -52,6 +51,10 @@ for (const href of expectedHrefs) {
   );
 }
 
+assert.ok(
+  !indexHtml.includes('href="/akcije/dm"'),
+  "index.html ne smije imati /akcije/dm"
+);
 assert.match(
   afterRoot,
   /aria-label="Akcije po trgovinama"/,

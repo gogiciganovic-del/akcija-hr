@@ -10,6 +10,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   dateRangeLabel,
+  dealNameMatchesStoreQuery,
   seoAppLink,
   storeNameMatchesQuery,
   umamiScriptHtml,
@@ -29,7 +30,6 @@ const STORES = [
   { slug: "interspar", label: "Interspar", appId: "Interspar" },
   { slug: "eurospin", label: "Eurospin", appId: "Eurospin" },
   { slug: "studenac", label: "Studenac", appId: "Studenac" },
-  { slug: "dm", label: "dm", appId: "Dm" },
   { slug: "mueller", label: "Müller", appId: "Mueller" },
   { slug: "bipa", label: "Bipa", appId: "Bipa" },
 ];
@@ -179,23 +179,52 @@ function deal(valid_from, valid_until) {
   console.log("ok dateRangeLabel (b): <30% pokrivenost → naslov bez datuma");
 }
 
-const queries = ["Lidl", "Kaufland", "Konzum", "Plodine", "Spar", "Tommy", "Interspar", "Eurospin", "Studenac", "Dm", "Mueller", "Bipa"];
+const queries = ["Lidl", "Kaufland", "Konzum", "Plodine", "Spar", "Tommy", "Interspar", "Eurospin", "Studenac", "Mueller", "Bipa"];
 assert.equal(storeNameMatchesQuery("Spar Ilica", "Spar", queries), true);
 assert.equal(storeNameMatchesQuery("Interspar Arena", "Spar", queries), false);
 assert.equal(storeNameMatchesQuery("Interspar Arena", "Interspar", queries), true);
 console.log("ok Spar% ne hvata Interspar");
 
-const dmId = APP_STORES.find((s) => s.id === "Dm")?.id;
+assert.equal(
+  dealNameMatchesStoreQuery("Kruh Akcija u trgovini Interspar", "Spar"),
+  false,
+  "Spar stranica: Interspar u nazivu → van"
+);
+assert.equal(
+  dealNameMatchesStoreQuery("Kruh Akcija u trgovini Jysk", "Spar"),
+  false,
+  "Spar stranica: Jysk u nazivu → van"
+);
+assert.equal(
+  dealNameMatchesStoreQuery("Okvir Akcija u trgovini Jysk", "Dm"),
+  false,
+  "dm: Jysk u nazivu → van"
+);
+assert.equal(
+  dealNameMatchesStoreQuery("Puding Akcija u trgovini Lidl", "Lidl"),
+  true,
+  "ispravan Lidl ostaje"
+);
+assert.equal(
+  dealNameMatchesStoreQuery("Puding 5 x 38 g", "Lidl"),
+  true,
+  "naziv bez fraze ostaje"
+);
+assert.equal(
+  dealNameMatchesStoreQuery("Kruh akcija u trgovini spar", "Spar"),
+  true,
+  "case-insensitive: Spar ostaje"
+);
+console.log("ok filtar naziva: tuđa trgovina van, Lidl ostaje");
+
 const muellerId = APP_STORES.find((s) => s.id === "Mueller")?.id;
-assert.equal(dmId, "Dm");
 assert.equal(muellerId, "Mueller");
-assert.match(seoAppLink(dmId), /[?&]trgovina=Dm(?:&|$)/, "seoAppLink dm → appId Dm");
 assert.match(
   seoAppLink(muellerId),
   /[?&]trgovina=Mueller(?:&|$)/,
   "seoAppLink mueller → appId Mueller"
 );
-console.log("ok seoAppLink dm/mueller koristi appId iz constants");
+console.log("ok seoAppLink mueller koristi appId iz constants");
 
 for (const s of STORES) checkPage(s.slug, s.label, s.appId);
 
@@ -207,5 +236,6 @@ for (const s of STORES) {
     `sitemap bez /akcije/${s.slug}`
   );
 }
-console.log("ok sitemap.xml sadrži 12 SEO URL-ova");
+assert.doesNotMatch(sitemap, /\/akcije\/dm/, "sitemap ne smije imati dm");
+console.log("ok sitemap.xml sadrži 11 SEO URL-ova");
 console.log("test-seo-store-pages: PASS");

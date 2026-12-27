@@ -12,7 +12,6 @@ export const HOME_AKCIJE_SEO_LINKS = Object.freeze([
   { href: "/akcije/interspar", label: "Interspar akcije" },
   { href: "/akcije/eurospin", label: "Eurospin akcije" },
   { href: "/akcije/studenac", label: "Studenac akcije" },
-  { href: "/akcije/dm", label: "dm akcije" },
   { href: "/akcije/mueller", label: "Müller akcije" },
   { href: "/akcije/bipa", label: "Bipa akcije" },
 ]);
