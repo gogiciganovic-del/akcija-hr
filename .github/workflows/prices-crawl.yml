@@ -2,8 +2,11 @@ name: Regular prices crawl
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '17 5 * * *'
+  # GitHub kasni sa schedule pokretima 6–9 h.
+  # Uvoz ide odmah nakon workflowa Scraper, bez obzira je li scraper uspio.
+  workflow_run:
+    workflows: ["Scraper"]
+    types: [completed]
 
 concurrency:
   group: prices-crawl
