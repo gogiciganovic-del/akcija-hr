@@ -240,15 +240,21 @@ def truncate_name(name: str, max_len: int = NAME_MAX_LEN) -> str:
     return text[: max_len - 1].rstrip() + "…"
 
 
-def build_payload(drop: dict, product_name: str | None = None) -> dict:
+def build_payload(
+    drop: dict, product_name: str | None = None, on_promo: bool = False
+) -> dict:
     chain = str(drop.get("chain") or "?").strip() or "?"
     old_s = fmt_price(drop.get("old_price"))
     new_s = fmt_price(drop.get("new_price"))
     barcode = str(drop.get("barcode") or "").strip()
-    if product_name:
-        body = f"Redovna cijena pala: {product_name} ({chain}) {old_s} -> {new_s} €"
+    if on_promo and product_name:
+        body = f"Na akciji: {product_name} ({chain}) {old_s} -> {new_s} €"
+    elif product_name:
+        body = f"Cijena pala: {product_name} ({chain}) {old_s} -> {new_s} €"
+    elif on_promo:
+        body = f"Na akciji u trgovini {chain}: {old_s} -> {new_s} €"
     else:
-        body = f"Redovna cijena pala u {chain}: {old_s} -> {new_s} €"
+        body = f"Cijena pala u trgovini {chain}: {old_s} -> {new_s} €"
     return {
         "title": "Cjenko",
         "body": body,
@@ -338,17 +344,24 @@ def filter_drops_by_threshold(
 class NameLookup:
     """Batch-učitani nazivi proizvoda po barkodu/lancu."""
 
-    __slots__ = ("by_barcode_chain", "by_barcode_any", "by_barcode_products")
+    __slots__ = (
+        "by_barcode_chain",
+        "by_barcode_any",
+        "by_barcode_products",
+        "special_by_barcode_chain",
+    )
 
     def __init__(
         self,
         by_barcode_chain: dict[tuple[str, str], str],
         by_barcode_any: dict[str, str],
         by_barcode_products: dict[str, str],
+        special_by_barcode_chain: dict[tuple[str, str], object] | None = None,
     ) -> None:
         self.by_barcode_chain = by_barcode_chain
         self.by_barcode_any = by_barcode_any
         self.by_barcode_products = by_barcode_products
+        self.special_by_barcode_chain = special_by_barcode_chain or {}
 
 
 def fetch_product_names(
@@ -373,6 +386,7 @@ def fetch_product_names(
 
     by_barcode_chain: dict[tuple[str, str], str] = {}
     by_barcode_any: dict[str, str] = {}
+    special_by_barcode_chain: dict[tuple[str, str], object] = {}
     rp_queries = 0
 
     for i in range(0, len(unique_barcodes), SUB_BARCODE_CHUNK):
@@ -384,7 +398,7 @@ def fetch_product_names(
         while True:
             resp = (
                 client.table("regular_prices")
-                .select("barcode,chain,name")
+                .select("barcode,chain,name,special_price")
                 .in_("barcode", chunk)
                 .order("barcode")
                 .range(offset, offset + batch_size - 1)
@@ -397,6 +411,10 @@ def fetch_product_names(
                 barcode = str(row.get("barcode") or "").strip()
                 chain = str(row.get("chain") or "").strip()
                 name = str(row.get("name") or "").strip()
+                if barcode and chain:
+                    special_by_barcode_chain[(barcode, chain)] = row.get(
+                        "special_price"
+                    )
                 if not barcode or not name:
                     continue
                 if chain:
@@ -449,7 +467,15 @@ def fetch_product_names(
             if pair in by_barcode_chain or pair[0] in by_barcode_any or pair[0] in by_barcode_products
         ),
     }
-    return NameLookup(by_barcode_chain, by_barcode_any, by_barcode_products), stats
+    return (
+        NameLookup(
+            by_barcode_chain,
+            by_barcode_any,
+            by_barcode_products,
+            special_by_barcode_chain,
+        ),
+        stats,
+    )
 
 
 def resolve_product_name(
@@ -471,6 +497,23 @@ def resolve_product_name(
     return None
 
 
+def drop_on_promo(lookup: NameLookup, drop: dict) -> bool:
+    """True kad regular_prices.special_price za (barcode, chain) odgovara new_price."""
+    barcode = str(drop.get("barcode") or "").strip()
+    chain = str(drop.get("chain") or "").strip()
+    if not barcode or not chain:
+        return False
+    special = lookup.special_by_barcode_chain.get((barcode, chain))
+    if special is None:
+        return False
+    try:
+        special_f = float(special)
+        new_f = float(drop.get("new_price"))
+    except (TypeError, ValueError):
+        return False
+    return abs(special_f - new_f) <= 0.01
+
+
 def print_dry_run_payload_samples(
     drops: list[dict], lookup: NameLookup, max_with_name: int = 3, max_without: int = 1
 ) -> None:
@@ -480,7 +523,7 @@ def print_dry_run_payload_samples(
         barcode = str(drop.get("barcode") or "").strip()
         chain = str(drop.get("chain") or "").strip()
         name = resolve_product_name(lookup, barcode, chain)
-        payload = build_payload(drop, name)
+        payload = build_payload(drop, name, drop_on_promo(lookup, drop))
         if name and shown_with < max_with_name:
             print(
                 f"[dry-run sample] barcode={barcode} chain={chain} "
@@ -558,7 +601,9 @@ def build_jobs(
                     "key": f"{sid}:{hid}",
                     "subscription": sub,
                     "drop": drop,
-                    "payload": build_payload(drop, name),
+                    "payload": build_payload(
+                        drop, name, drop_on_promo(lookup, drop)
+                    ),
                 }
             )
     # Stabilan redoslijed: stariji padovi prvi
