@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  buildJsonLd,
   dateRangeLabel,
   dealNameMatchesStoreQuery,
   seoAppLink,
@@ -225,6 +226,42 @@ assert.match(
   "seoAppLink mueller → appId Mueller"
 );
 console.log("ok seoAppLink mueller koristi appId iz constants");
+
+// JSON-LD image: samo neprazan https URL; http i bez slike → polje izostavljeno
+{
+  const canonical = "https://www.cjenko.app/akcije/lidl";
+  const base = { name: "Mlijeko", price: 1.29, valid_until: "2026-12-31" };
+  const imageOf = (row) =>
+    buildJsonLd("Lidl", canonical, [row]).itemListElement[0].item;
+
+  const httpsItem = imageOf({
+    ...base,
+    image_url: "https://cdn.example/mlijeko.jpg",
+  });
+  assert.equal(
+    httpsItem.image,
+    "https://cdn.example/mlijeko.jpg",
+    "https image_url → item.image"
+  );
+
+  const missing = imageOf({ ...base });
+  assert.equal(
+    Object.hasOwn(missing, "image"),
+    false,
+    "bez image_url → nema image"
+  );
+
+  const httpItem = imageOf({
+    ...base,
+    image_url: "http://cdn.example/mlijeko.jpg",
+  });
+  assert.equal(
+    Object.hasOwn(httpItem, "image"),
+    false,
+    "http:// image_url → nema image"
+  );
+  console.log("ok buildJsonLd image: https da, bez slike i http ne");
+}
 
 for (const s of STORES) checkPage(s.slug, s.label, s.appId);
 

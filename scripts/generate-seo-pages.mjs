@@ -35,7 +35,7 @@ const STORES = [
 ];
 
 const SELECT =
-  "name, price, original_price, discount_pct, valid_from, valid_until, store_name";
+  "name, price, original_price, discount_pct, valid_from, valid_until, store_name, image_url";
 
 function loadDotEnv() {
   try {
@@ -205,7 +205,7 @@ export function dateRangeLabel(rows) {
   return { fromStr, untilStr, ok: true };
 }
 
-function buildJsonLd(label, canonical, rows) {
+export function buildJsonLd(label, canonical, rows) {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -223,6 +223,9 @@ function buildJsonLd(label, canonical, rows) {
           availability: "https://schema.org/InStock",
         },
       };
+      if (typeof r.image_url === "string" && r.image_url.startsWith("https://")) {
+        item.image = r.image_url;
+      }
       if (Number.isFinite(price)) {
         item.offers.price = price.toFixed(2);
       }
