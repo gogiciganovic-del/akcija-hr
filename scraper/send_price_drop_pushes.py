@@ -228,7 +228,7 @@ def vapid_config() -> tuple[str, dict]:
 
 def fmt_price(value) -> str:
     try:
-        return f"{float(value):.2f}"
+        return f"{float(value):.2f}".replace(".", ",")
     except (TypeError, ValueError):
         return str(value)
 
@@ -248,13 +248,13 @@ def build_payload(
     new_s = fmt_price(drop.get("new_price"))
     barcode = str(drop.get("barcode") or "").strip()
     if on_promo and product_name:
-        body = f"Na akciji: {product_name} ({chain}) {old_s} -> {new_s} €"
+        body = f"Na akciji: {product_name} ({chain}) {old_s} → {new_s} €"
     elif product_name:
-        body = f"Cijena pala: {product_name} ({chain}) {old_s} -> {new_s} €"
+        body = f"Cijena pala: {product_name} ({chain}) {old_s} → {new_s} €"
     elif on_promo:
-        body = f"Na akciji u trgovini {chain}: {old_s} -> {new_s} €"
+        body = f"Na akciji u trgovini {chain}: {old_s} → {new_s} €"
     else:
-        body = f"Cijena pala u trgovini {chain}: {old_s} -> {new_s} €"
+        body = f"Cijena pala u trgovini {chain}: {old_s} → {new_s} €"
     return {
         "title": "Cjenko",
         "body": body,

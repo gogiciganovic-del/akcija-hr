@@ -12,13 +12,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scraper"))
 
-from send_price_drop_pushes import build_payload  # noqa: E402
+from send_price_drop_pushes import build_payload, fmt_price  # noqa: E402
 
 
 def assert_(cond: bool, msg: str) -> None:
     if not cond:
         raise AssertionError(msg)
 
+
+assert_(fmt_price(1.89) == "1,89", f"fmt_price(1.89), got {fmt_price(1.89)!r}")
+assert_(fmt_price(10) == "10,00", f"fmt_price(10), got {fmt_price(10)!r}")
 
 DROP = {
     "barcode": "3850000000001",
@@ -29,25 +32,25 @@ DROP = {
 
 promo_named = build_payload(DROP, "Mlijeko 1 l", True)
 assert_(
-    promo_named["body"] == "Na akciji: Mlijeko 1 l (Lidl) 2.49 -> 1.49 €",
+    promo_named["body"] == "Na akciji: Mlijeko 1 l (Lidl) 2,49 → 1,49 €",
     f"on_promo + ime, got {promo_named['body']!r}",
 )
 
 regular_named = build_payload(DROP, "Mlijeko 1 l", False)
 assert_(
-    regular_named["body"] == "Cijena pala: Mlijeko 1 l (Lidl) 2.49 -> 1.49 €",
+    regular_named["body"] == "Cijena pala: Mlijeko 1 l (Lidl) 2,49 → 1,49 €",
     f"ne promo + ime, got {regular_named['body']!r}",
 )
 
 promo_anon = build_payload(DROP, None, True)
 assert_(
-    promo_anon["body"] == "Na akciji u trgovini Lidl: 2.49 -> 1.49 €",
+    promo_anon["body"] == "Na akciji u trgovini Lidl: 2,49 → 1,49 €",
     f"on_promo bez imena, got {promo_anon['body']!r}",
 )
 
 regular_anon = build_payload(DROP, None, False)
 assert_(
-    regular_anon["body"] == "Cijena pala u trgovini Lidl: 2.49 -> 1.49 €",
+    regular_anon["body"] == "Cijena pala u trgovini Lidl: 2,49 → 1,49 €",
     f"ne promo bez imena, got {regular_anon['body']!r}",
 )
 
