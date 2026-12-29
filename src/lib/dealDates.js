@@ -46,6 +46,28 @@ export function isNewProduct(product, now = new Date()) {
   return false;
 }
 
+/** Svježe: akcija je počela u zadnjih toliko kalendarskih dana (7 = danas + 6). */
+export const FRESH_WINDOW_DAYS = 7;
+
+/**
+ * Svježe akcije prve, ostale iza njih. Unutar svake grupe redoslijed ostaje isti.
+ * Bez validFrom → u ostale. Ne mijenja ulazni niz.
+ * @param {Array<{ validFrom?: string | null }>} products
+ * @param {Date} [now]
+ */
+export function sortFreshFirst(products, now = new Date()) {
+  const list = Array.isArray(products) ? products : [];
+  const oldest = shiftCalendarDayKey(todayKey(now), -(FRESH_WINDOW_DAYS - 1));
+  const fresh = [];
+  const rest = [];
+  for (const p of list) {
+    const time = p?.validFrom ? new Date(p.validFrom).getTime() : NaN;
+    const isFresh = Number.isFinite(time) && calendarDayKey(time) >= oldest;
+    (isFresh ? fresh : rest).push(p);
+  }
+  return fresh.concat(rest);
+}
+
 /** Danas ističe: valid_until pada na današnji dan u Europe/Zagreb. */
 export function isExpiringTodayProduct(product) {
   const ref = product?.validUntil ?? product?.valid_until;

@@ -45,6 +45,8 @@
     "test:share-cart-text": "node scripts/test-share-cart-text.mjs",
     "test:return-buckets": "node scripts/test-return-buckets.mjs",
     "test:top-discounts": "node scripts/test-top-discounts.mjs",
+    "test:original-price": "py -3 scripts/test-original-price.py",
+    "test:fresh-first": "node scripts/test-fresh-first.mjs",
     "test:deactivate-stale": "py -3 scripts/test-deactivate-stale.py"
   },
   "dependencies": {

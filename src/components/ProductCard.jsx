@@ -126,25 +126,29 @@ export function ProductCard({
         )}
         <div className="flex items-end justify-between">
           <div>
-            <p style={{ color: "rgba(255,255,255,0.25)", fontSize: 9, textDecoration: "line-through" }}>
-              {fmt(product.originalPrice)}
-            </p>
+            {product.discount > 0 && (
+              <p style={{ color: "rgba(255,255,255,0.25)", fontSize: 9, textDecoration: "line-through" }}>
+                {fmt(product.originalPrice)}
+              </p>
+            )}
             <p className="font-black text-white" style={{ fontSize: large ? 16 : 14, letterSpacing: "-0.02em" }}>
               {fmt(product.salePrice)}
             </p>
           </div>
-          <div
-            className="px-1.5 py-0.5 rounded-lg font-black"
-            style={{
-              fontSize: 9,
-              background: product.isGlitch
-                ? "linear-gradient(135deg,#00ff88,#00cc6a)"
-                : "linear-gradient(135deg,#ffd700,#ffaa00)",
-              color: "#020617",
-            }}
-          >
-            -{product.discount}%
-          </div>
+          {product.discount > 0 && (
+            <div
+              className="px-1.5 py-0.5 rounded-lg font-black"
+              style={{
+                fontSize: 9,
+                background: product.isGlitch
+                  ? "linear-gradient(135deg,#00ff88,#00cc6a)"
+                  : "linear-gradient(135deg,#ffd700,#ffaa00)",
+                color: "#020617",
+              }}
+            >
+              -{product.discount}%
+            </div>
+          )}
         </div>
         {SHOW_EXPIRES_IN && product.expiresIn && (
           <p style={{ color: "rgba(255,255,255,0.25)", fontSize: 9, marginTop: 4 }}>

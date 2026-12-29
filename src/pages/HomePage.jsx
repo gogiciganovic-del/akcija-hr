@@ -23,7 +23,7 @@ import {
   readInterest,
   readPreferredStores,
 } from "../lib/onboardingGate";
-import { isNewProduct, isExpiringTodayProduct } from "../lib/dealDates";
+import { isNewProduct, isExpiringTodayProduct, sortFreshFirst } from "../lib/dealDates";
 import {
   formatZagrebShortDate,
   rankHotDeals,
@@ -691,7 +691,7 @@ export function HomePage({
     track("novogodisnja_prikazana");
   }, [showNewYearCard]);
 
-  const hotProducts = rankHotDeals(products);
+  const hotProducts = rankHotDeals(sortFreshFirst(products));
   const expiringTodayProducts = products.filter((p) => isExpiringTodayProduct(p));
   const expiringTodayIds = new Set(expiringTodayProducts.map((p) => p.id));
   const hasMoreExpiring = expiringTodayProducts.length > EXPIRING_PREVIEW;
@@ -699,8 +699,10 @@ export function HomePage({
     ? expiringTodayProducts
     : expiringTodayProducts.slice(0, EXPIRING_PREVIEW);
   const dailyPickIds = new Set(dailyPicks.map((p) => p.id));
-  const regularProducts = products.filter(
-    (p) => !p.isGlitch && !expiringTodayIds.has(p.id) && !dailyPickIds.has(p.id)
+  const regularProducts = sortFreshFirst(
+    products.filter(
+      (p) => !p.isGlitch && !expiringTodayIds.has(p.id) && !dailyPickIds.has(p.id)
+    )
   );
   const regularVisible = visibleSlice(regularProducts, actionsVisible);
   const regularHasMore = hasMoreItems(regularProducts, actionsVisible);

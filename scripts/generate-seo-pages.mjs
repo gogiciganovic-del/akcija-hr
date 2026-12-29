@@ -245,9 +245,10 @@ export function buildJsonLd(label, canonical, rows) {
 function renderDealRow(r) {
   const name = escapeHtml(String(r.name || "").trim() || "Proizvod");
   const price = fmtPrice(r.price);
-  const old = fmtPrice(r.original_price);
   const pct = Number(r.discount_pct);
-  const pctStr = Number.isFinite(pct) ? `${Math.round(pct)}%` : null;
+  const hasDiscount = Number.isFinite(pct) && pct > 0;
+  const old = hasDiscount ? fmtPrice(r.original_price) : null;
+  const pctStr = hasDiscount ? `${Math.round(pct)}%` : null;
   const from = parseDate(r.valid_from);
   const until = parseDate(r.valid_until);
   let validity = "";

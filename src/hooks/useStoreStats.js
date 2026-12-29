@@ -27,8 +27,10 @@ export function useStoreStats(chain) {
         const rows = data || []
         const total = rows.length
         const hotCount = rows.filter((r) => r.discount_pct >= 50).length
-        const avgDiscount = total
-          ? Math.round(rows.reduce((sum, r) => sum + r.discount_pct, 0) / total)
+        // Prosjek samo nad akcijama s poznatom starom cijenom (0 = nepoznato).
+        const known = rows.filter((r) => r.discount_pct > 0)
+        const avgDiscount = known.length
+          ? Math.round(known.reduce((sum, r) => sum + r.discount_pct, 0) / known.length)
           : 0
 
         if (!cancelled) {

@@ -111,6 +111,30 @@ def _discount_from_prices(sale: float, original: float) -> int:
     return max(0, min(100, pct))
 
 
+# Iznad ovog omjera stara/nova cijena nisu usporedive (raspon pakiranja, €/kg i sl.).
+MAX_TRUSTED_PRICE_RATIO = 5.0
+PER_100G_RE = re.compile(r"(?<![\d,.])100\s*g\b", re.IGNORECASE)
+
+
+def resolve_original_price(
+    name: str, sale: float, original: float | None
+) -> tuple[float, bool]:
+    """
+    Vrati (stara_cijena, popust_pouzdan). Nikad ne izmišljaj staru cijenu:
+    ako je nema ili nije usporediva → (sale, False), tj. akcija bez postotka.
+    """
+    if original is None or sale <= 0 or original <= sale:
+        return sale, False
+    if original / sale < MAX_TRUSTED_PRICE_RATIO:
+        return original, True
+    # „100 g”: izvor zna dati staru cijenu za kg, a novu za 100 g.
+    if PER_100G_RE.search(name or ""):
+        per_100g = round(original / 10, 2)
+        if sale < per_100g and per_100g / sale < MAX_TRUSTED_PRICE_RATIO:
+            return per_100g, True
+    return sale, False
+
+
 def parse_listing_page(
     html: str,
     store_chain: str,
@@ -151,12 +175,12 @@ def parse_listing_page(
 
         if sale is None:
             continue
-        if original is None or original < sale:
-            original = round(sale / 0.7, 2) if sale else sale
+        source_original = original
+        original, trusted = resolve_original_price(name, sale, source_original)
 
         badge_el = card.select_one(".product-card__badge")
         discount = None
-        if badge_el:
+        if badge_el and trusted and original == source_original:
             digits = re.sub(r"\D", "", badge_el.get_text())
             if digits:
                 discount = int(digits)

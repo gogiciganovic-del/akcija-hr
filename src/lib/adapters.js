@@ -54,7 +54,9 @@ export function adaptDeal(deal) {
     inStock:       true,
     priceSource:   'sale',
     keywords:      `${deal.name} ${deal.store_name} ${deal.category}`.toLowerCase(),
-    description:   `${deal.name} na akciji. Popust ${deal.discount_pct}%.`,
+    description:   deal.discount_pct > 0
+      ? `${deal.name} na akciji. Popust ${deal.discount_pct}%.`
+      : `${deal.name} na akciji.`,
   }
 }
 

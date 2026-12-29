@@ -339,9 +339,11 @@ export function ProductSheet({
           <div className="mb-5">
             <div className="flex items-center gap-3">
               <div>
-                <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 11, textDecoration: "line-through" }}>
-                  {fmt(product.originalPrice)}
-                </p>
+                {product.originalPrice > product.salePrice && (
+                  <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 11, textDecoration: "line-through" }}>
+                    {fmt(product.originalPrice)}
+                  </p>
+                )}
                 <p className="font-black text-white" style={{ fontSize: 28, letterSpacing: "-0.03em" }}>
                   {fmt(product.salePrice)}
                 </p>
